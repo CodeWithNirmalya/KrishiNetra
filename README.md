@@ -81,7 +81,7 @@ Image diagnosis and crowd-sourced alerts both exist already ([Plantix](https://w
 - 🏘️ **Community-first** – consented, coarsely located detections are clustered into outbreaks.
 - 🌦️ **Preventive, not just reactive** – risk is shown *before* symptoms appear.
 - 🧑‍🌾 **Human in the loop** – no wide alert goes out without an officer's decision.
-- 🗣️ **Tamil-first** – interface, advice text and speech in Tamil and English.
+- 🗣️ **English-first** – interface, advice text and speech in English and Tamil.
 - 🔒 **Privacy by design** – ~1 km grid cell only; no names, phone numbers or exact coordinates.
 
 <img src="assets/divider.svg" width="100%" alt=""/>
@@ -123,7 +123,7 @@ journey
     section Diagnose
       Open installed app: 5: Farmer
       Photograph a leaf: 5: Farmer
-      Get disease, severity, advice in Tamil or English: 5: Farmer
+      Get disease, severity, advice in English or local languages: 5: Farmer
     section Contribute
       Consent and share ~1 km grid cell: 4: Farmer
       Detection joins outbreak engine: 3: System
