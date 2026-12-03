@@ -1,10 +1,10 @@
 <div align="center">
 
-<img src="assets/banner.svg" alt="KrishiNetra – From a leaf diagnosis to an early community warning." width="100%"/>
+<img src="assets/h_banner.svg" alt="KrishiNetra – From a leaf diagnosis to an early community warning." width="100%"/>
 
 <br/>
 
-**An AI-powered, Tamil-first crop disease detection and early-warning platform.**
+**An AI-powered, English-first crop disease detection and early-warning platform.**
 *Every diagnosis becomes a warning for the farmers around it.*
 
 <br/>
@@ -12,7 +12,7 @@
 ![Status](https://img.shields.io/badge/status-proposed%20%2F%20in%20planning-f59e0b?style=for-the-badge)
 ![License](https://img.shields.io/badge/license-TBD-lightgrey?style=for-the-badge)
 ![PWA](https://img.shields.io/badge/PWA-installable-059669?style=for-the-badge&logo=pwa&logoColor=white)
-![Languages](https://img.shields.io/badge/தமிழ்%20%7C%20English-i18next-047857?style=for-the-badge)
+![Languages](https://img.shields.io/badge/English-i18next%20ready-047857?style=for-the-badge)
 
 ![Python](https://img.shields.io/badge/Python-3776AB?style=flat-square&logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white)
@@ -42,7 +42,7 @@ KrishiNetra is a web app that farmers install from their browser, and that agric
 | | |
 |---|---|
 | 🎯 **Idea** | Plain image-based detection is already saturated, so detection is our *core*, not our *product*. The value is what is built around it. |
-| 📱 **Product** | Installable, offline-capable PWA in Tamil and English, backed by a FastAPI service and a lightweight CNN. |
+| 📱 **Product** | Installable, offline-capable PWA in English (more Indian languages planned later), backed by a FastAPI service and a lightweight CNN. |
 | 👥 **Team and plan** | Five members (three backend, two frontend) in five workstreams, planned over one week with four delivery gates. |
 
 ---
@@ -81,7 +81,7 @@ Image diagnosis and crowd-sourced alerts both exist already ([Plantix](https://w
 - 🏘️ **Community-first** – consented, coarsely located detections are clustered into outbreaks.
 - 🌦️ **Preventive, not just reactive** – risk is shown *before* symptoms appear.
 - 🧑‍🌾 **Human in the loop** – no wide alert goes out without an officer's decision.
-- 🗣️ **English-first** – interface, advice text and speech in English and Tamil.
+- 🗣️ **English-first, multilingual-ready** – built in English; the i18next setup lets us add major Indian languages later (languages to be decided).
 - 🔒 **Privacy by design** – ~1 km grid cell only; no names, phone numbers or exact coordinates.
 
 <img src="assets/divider.svg" width="100%" alt=""/>
@@ -98,14 +98,14 @@ Image diagnosis and crowd-sourced alerts both exist already ([Plantix](https://w
 | 🏘️ **Community outbreak clustering** | DBSCAN groups same-disease cases close in space and time | Core |
 | 🌦️ **Weather-driven early risk** | Rule-based Low / Medium / High risk from crop, Open-Meteo forecast and verified clusters | Core |
 | 🧑‍💼 **Officer verification** | Officers confirm or dismiss each cluster before a wide alert | Core |
-| 🗣️ **Tamil and English** | i18next UI; advice pre-translated and reviewed; text and speech | Core |
+| 🗣️ **English interface, multilingual-ready** | English UI and advice; i18next structure so other languages can be added | Core |
+| 🌐 **Major Indian languages** | Translated interface and advice, languages to be decided | Stretch |
 | 📲 **Installable PWA, offline shell** | Manifest + Workbox service worker; cached app shell | Core |
 | 🧠 On-device inference | ONNX Runtime Web or TF.js in the browser | Stretch |
 | 🔁 Retraining from verified labels | Officer-confirmed labels feed model updates | Stretch |
 | 📈 Learned risk model | Replace rule engine with a trained model | Stretch |
-| 🌐 Hindi and Telugu | Additional advice languages | Stretch |
 
-**For farmers:** photograph a leaf → diagnosis, confidence, severity, heatmap → hear advice in Tamil or English → see nearby confirmed outbreaks on a map → get crop risk for the coming days → receive alerts when a cluster forms nearby.
+**For farmers:** photograph a leaf → diagnosis, confidence, severity, heatmap → read advice in English → see nearby confirmed outbreaks on a map → get crop risk for the coming days → receive alerts when a cluster forms nearby.
 
 **For officers:** review incoming clusters with photos and heatmaps → confirm or dismiss → send the verified alert to the affected area.
 
@@ -123,7 +123,7 @@ journey
     section Diagnose
       Open installed app: 5: Farmer
       Photograph a leaf: 5: Farmer
-      Get disease, severity, advice in English or local languages: 5: Farmer
+      Get disease, severity, advice in English: 5: Farmer
     section Contribute
       Consent and share ~1 km grid cell: 4: Farmer
       Detection joins outbreak engine: 3: System
@@ -138,7 +138,7 @@ journey
 | Stage | What happens | Workstream |
 |---|---|---|
 | **1. Capture** | PWA opens the camera, resizes the photo on-device, sends it with the crop and (with consent) a coarse grid cell from a village or map-pin picker | W4 |
-| **2. Diagnose** | FastAPI preprocesses; MobileNetV3 returns disease + calibrated confidence. Below threshold → retake request. Otherwise adds Grad-CAM, severity, and Tamil/English advice | W1, W2 |
+| **2. Diagnose** | FastAPI preprocesses; MobileNetV3 returns disease + calibrated confidence. Below threshold → retake request. Otherwise adds Grad-CAM, severity, and English advice | W1, W2 |
 | **3. Store** | Saves crop, disease, confidence, severity, grid cell, time, consent flag; **no name, phone or account**, only a random device ID | W2 |
 | **4. Cluster** | DBSCAN per disease over space and time, on each new detection, on a schedule, and on demand for demos | W3 |
 | **5. Verify and alert** | Cluster enters officer queue; on confirmation Web Push and in-app alerts go to subscribed farmers inside the radius; on dismissal the cluster is archived and the label kept for retraining | W3, W5 |
@@ -151,7 +151,7 @@ journey
 ```mermaid
 flowchart TB
     subgraph Client["📱 Client — React + Vite + Tailwind (PWA)"]
-        FP["Farmer PWA<br/>camera, result, i18n, speech"]
+        FP["Farmer PWA<br/>camera, result, i18n"]
         MAP["Leaflet map + alerts feed + risk card"]
         OD["Officer dashboard"]
         SW["Service worker (Workbox)<br/>cached app shell"]
@@ -246,7 +246,7 @@ flowchart LR
     CONF -- "No" --> RETAKE["🔁 Ask for a better photo"]
     CONF -- "Yes" --> GCAM["Grad-CAM heatmap"]
     GCAM --> SEV["Severity estimate<br/>infected area / leaf area"]
-    SEV --> ADV["Tamil + English advice<br/>(pre-translated, reviewed)"]
+    SEV --> ADV["English advice<br/>(curated, reviewed)"]
     ADV --> OUT["✅ Result to farmer"]
 ```
 
@@ -282,11 +282,11 @@ Every choice is free or open-source.
 | **Alerts** | Web Push (VAPID) + in-app feed | Works with an installed PWA, no app store |
 | **Frontend** | React, Vite, Tailwind CSS, vite-plugin-pwa (Workbox) | Installable, offline-capable shell |
 | **Map** | Leaflet + OpenStreetMap tiles | Free, lightweight |
-| **Language** | i18next (Tamil, English); advice pre-translated with IndicTrans2 and reviewed by a native speaker; browser speech synthesis, or Bhashini voice where coverage is confirmed | Tamil-first interface and voice |
+| **Language** | i18next, English first; other Indian languages added later (translation tooling such as IndicTrans2 to be evaluated then) | Ready for more languages without rewriting the UI |
 | **Hosting** | Vercel or Netlify (app); Render or Hugging Face Space (API) | Free tiers, HTTPS by default |
 | **Quality** | pytest, Lighthouse, GitHub Actions | Automated checks and PWA audit |
 
-> Open-Meteo and map-tile terms must be checked before launch. Tamil text-to-speech depends on what the farmer's phone supports.
+> Open-Meteo and map-tile terms must be checked before launch.
 
 ---
 
@@ -336,7 +336,7 @@ krishinetra/
 │   ├── ml/                  # training, Grad-CAM, severity, ONNX export (W1)
 │   ├── outbreak/            # DBSCAN, cluster lifecycle, simulator (W3)
 │   ├── risk/                # Open-Meteo client + rule engine (W3)
-│   ├── data/advice/         # Tamil and English advice dataset (W2)
+│   ├── data/advice/         # English advice dataset (W2)
 │   └── tests/               # pytest
 ├── frontend/
 │   ├── src/                 # React app: PWA, map, alerts, officer dashboard
@@ -446,7 +446,7 @@ flowchart LR
 | Outbreak engine | Two nearby farmers trigger a cluster, officer confirms, both alerted, distant third not | Precision/recall on simulated scenarios | W3 |
 | Verification | Every wide alert passes an officer decision | Review log, dismissal rate | W3, W5 |
 | Installability | Installs from browser; shell works offline | Lighthouse audit, offline test | W4 |
-| Language | Core screens and advice in Tamil and English | Translation checklist | W4 |
+| Language | Core screens and advice in English, i18next structure in place for later languages | Translation checklist | W4 |
 | End to end | One scenario from photo to alert on a phone | Recorded demo | All |
 
 **Cluster defaults (configurable, to be tuned on simulated data):** 3 cases · 5 km · 7 days (demo: 2 cases).
@@ -460,9 +460,9 @@ Five members, one workstream each, three backend (W1–W3) and two frontend (W4�
 | Workstream | Track | Owner | Responsibilities | Deliverables |
 |---|---|---|---|---|
 | **W1** ML Core | Backend | Member 1: `<name>` | Prepare data; train MobileNetV3 with field-style augmentation; calibrate confidence; Grad-CAM and severity; ONNX export; evaluation | Exported model, evaluation report, model card |
-| **W2** API and Data Platform | Backend | Member 2: `<name>` | FastAPI and `/diagnose`; database and grid-cell privacy rules; load W1 model; Tamil/English advice; push subscription; device registration, officer login; deployment, CI; OpenAPI contract | Running API, schema, advice dataset, OpenAPI file |
+| **W2** API and Data Platform | Backend | Member 2: `<name>` | FastAPI and `/diagnose`; database and grid-cell privacy rules; load W1 model; English advice; push subscription; device registration, officer login; deployment, CI; OpenAPI contract | Running API, schema, advice dataset, OpenAPI file |
 | **W3** Outbreak, Risk and Alerts | Backend | Member 3: `<name>` | Simulated detections; DBSCAN and cluster lifecycle; verify endpoints; Open-Meteo risk engine with cited thresholds; alert dispatch; on-demand clustering | Cluster and risk services, simulator, threshold references |
-| **W4** Farmer PWA | Frontend | Member 4: `<name>` | App shell, manifest, service worker; camera capture; result screen; Tamil/English text and speech; consent screen with village picker; install prompt; Lighthouse tuning | Installable PWA, offline shell, translations |
+| **W4** Farmer PWA | Frontend | Member 4: `<name>` | App shell, manifest, service worker; camera capture; result screen; English text with i18next structure; consent screen with village picker; install prompt; Lighthouse tuning | Installable PWA, offline shell, translations |
 | **W5** Map, Alerts and Officer Dashboard | Frontend | Member 5: `<name>` | Shared design system; Leaflet map; alerts feed and risk card; push experience; officer dashboard; role and village switcher; mock API server | Map and alerts views, officer dashboard, mock server |
 
 ### Workstream interactions
@@ -494,7 +494,7 @@ Backend and frontend run in parallel for **one week** and meet at an integrated 
 | **G3** Integrated build | End of day 5 | PWA, map and officer dashboard run against the deployed API with live test-user detections | ⬜ Planned |
 | **G4** Final demo | End of day 7 | End-to-end scenario passes; evaluation report, docs and pitch video done | ⬜ Planned |
 
-> With seven days, stretch goals (on-device model, Hindi and Telugu) are dropped unless a gate finishes early.
+> With seven days, stretch goals (on-device model, additional Indian languages) are dropped unless a gate finishes early.
 
 ---
 
@@ -505,7 +505,7 @@ These are **stretch or post-project** ideas, not commitments.
 - 🧠 On-device inference (ONNX Runtime Web or TF.js) for fully offline diagnosis
 - 🔁 Retraining from officer-verified labels
 - 📈 A learned risk model replacing rule-based thresholds
-- 🌐 Hindi and Telugu support; Bhashini voice where coverage is confirmed
+- 🌐 Translated interface and advice in major Indian languages (to be decided), with voice where coverage is confirmed
 - 🔌 Plugging **real** farmer data into the outbreak pipeline, which is designed to accept it later
 - 🧪 Field validation with real users and extension officers
 
@@ -521,7 +521,7 @@ These are **stretch or post-project** ideas, not commitments.
 | No real users feed outbreak alerts during the project | High / Medium | Live demo with test users; simulated data always labelled; real data can plug in later | W3 |
 | False alarms erode trust | Medium / High | Officer verification before wide alerts; track dismissal rate | W3, W5 |
 | Weather rules oversimplify disease risk | Medium / Medium | Show risk as advice with reasons; cite agronomy sources for every threshold | W3 |
-| Wrong or unsuitable advice in Tamil or other languages | Medium / High | Review with an agriculture extension source; "confirm with your local officer" note | W2 |
+| Wrong or unsuitable advice, especially once translated into other languages | Medium / High | Review with an agriculture extension source; "confirm with your local officer" note | W2 |
 | Model too large or slow for phones | Medium / Medium | MobileNetV3, quantisation, server inference by default | W1, W4 |
 | Integration slips on day 5 | Medium / High | Frozen contract and mock server on day 1; demo at each gate | W2, W5 |
 
@@ -559,7 +559,7 @@ Pages opened on 2 December 2026.
 - [xarvio Scouting](https://xarvio-itl02.basf.com/ca/en/products/scouting/disease-identification.html): disease identification and community radar
 - [Cassava surveillance, Uganda (arXiv)](https://arxiv.org/abs/1908.04237): 76-week crowdsourcing pilot
 - [Harvard D3 — Plantix](https://d3.harvard.edu/platform-digit/submission/plantix-bringing-crop-science-machine-learning-to-millions/index.html): farmer spraying behaviour
-- [IndicTrans2 (AI4Bharat)](https://github.com/AI4Bharat/IndicTrans2) and Bhashini: translation and voice layer
+- [IndicTrans2 (AI4Bharat)](https://github.com/AI4Bharat/IndicTrans2) and Bhashini: candidate translation and voice layer for future languages
 - Datasets: PlantVillage, PlantDoc · Services: Open-Meteo, OpenStreetMap
 
 ---
