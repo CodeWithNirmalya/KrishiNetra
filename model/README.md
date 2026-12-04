@@ -100,6 +100,8 @@ To publish: on GitHub open **Releases > Draft a new release**, create tag `model
 
 Double-click `demo\run_demo.bat`, or run `.venv\Scripts\python demo\app.py` and open <http://127.0.0.1:8000>. It listens on this computer only.
 
+The page replays what happens to a photo (resize, two sets of layer pictures, class scores) and draws a Grad-CAM heat-map ([`explain.py`](explain.py)). The heat-map needs the PyTorch checkpoint the ONNX file was exported from, copied to `krishinetra.pt`; at start-up the app checks that both give the same logits. Grad-CAM is coarse (a 7x7 grid) and shows what pushed the answer, not how much leaf is infected.
+
 ## Not done yet
 
-Severity estimate, heat-map (`explain()`), `MODEL_CARD.md` and demo-photo checks.
+Severity estimate, the `explain()` function for the API (Grad-CAM so far runs only in the demo page; how the API should produce heat-maps is still to be decided), `MODEL_CARD.md` and demo-photo checks.
