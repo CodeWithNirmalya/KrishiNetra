@@ -6,6 +6,7 @@
 The heat-map needs the checkpoint the ONNX file was exported from (--checkpoint,
 default krishinetra.pt). Without it the page still gives answers.
 Sample photos shown on the page come from --samples (see data/make_samples.py).
+The Charts view shows the result charts in --charts (see report.py).
 
 Only this computer can reach it unless you pass --host 0.0.0.0.
 """
@@ -31,6 +32,16 @@ sys.path.insert(0, str(HERE.parent))
 from common import IMAGE_SIZE, MEAN, MODEL_DIR, STD, load_classes, preprocess  # noqa: E402
 
 MAX_BYTES = 15 * 1024 * 1024
+# result charts only: the preprocessing pictures report.py also draws belong in the documents
+CHARTS = {
+    "01_accuracy_by_test_set.png": "Accuracy on each test set",
+    "02_per_disease_field.png": "Accuracy for each disease on field photos",
+    "03_confusion_field.png": "Which diseases get confused with which",
+    "04_retake_threshold.png": "Effect of the retake threshold",
+    "05_model_comparison.png": "Comparison of the training runs",
+    "06_training_curves.png": "Training loss and validation score by epoch",
+    "07_training_photos_per_class.png": "Training photos for each class",
+}
 
 # Dark violet to orange to pale yellow: an examination lamp seen through an amber filter.
 COLOURS = np.array(
@@ -160,7 +171,7 @@ def thumbnail(path, size=220):
     return buffer.getvalue()
 
 
-def make_handler(classifier, samples):
+def make_handler(classifier, samples, charts):
     page = (HERE / "index.html").read_bytes()
 
     class Handler(BaseHTTPRequestHandler):
@@ -182,6 +193,16 @@ def make_handler(classifier, samples):
             if url.path == "/samples":
                 listing = [{"id": k, "crop": c, "disease": d} for k, (_, c, d) in samples.items()]
                 return self.send(HTTPStatus.OK, json.dumps(listing).encode())
+            if url.path == "/charts":
+                listing = [
+                    {"name": name, "title": title}
+                    for name, title in CHARTS.items()
+                    if (charts / name).is_file()
+                ]
+                return self.send(HTTPStatus.OK, json.dumps(listing).encode())
+            name = url.path.removeprefix("/chart/")
+            if url.path.startswith("/chart/") and name in CHARTS and (charts / name).is_file():
+                return self.send(HTTPStatus.OK, (charts / name).read_bytes(), "image/png")
             # only names from the listing are served, so no other file can be reached
             sample = samples.get(unquote(url.path.removeprefix("/sample/")))
             if url.path.startswith("/sample/") and sample:
@@ -214,13 +235,13 @@ def main():
     parser.add_argument("--calibration", default=str(MODEL_DIR / "calibration.json"))
     parser.add_argument("--checkpoint", default=str(MODEL_DIR / "krishinetra.pt"))
     parser.add_argument("--samples", default=str(MODEL_DIR / "demo_samples"))
+    parser.add_argument("--charts", default=str(MODEL_DIR / "runs" / "report"))
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8000)
     args = parser.parse_args()
     classifier = Classifier(args.model, args.calibration, args.checkpoint)
-    server = ThreadingHTTPServer(
-        (args.host, args.port), make_handler(classifier, list_samples(args.samples))
-    )
+    handler = make_handler(classifier, list_samples(args.samples), Path(args.charts))
+    server = ThreadingHTTPServer((args.host, args.port), handler)
     print(f"Open http://127.0.0.1:{args.port}  (Ctrl+C to stop)", flush=True)
     server.serve_forever()
 

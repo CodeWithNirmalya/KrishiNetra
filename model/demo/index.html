@@ -106,6 +106,14 @@
   #history div { display: flex; gap: 10px; overflow-x: auto; padding: 4px; }
   #history button { padding: 6px; border-radius: 14px; flex: none; width: 118px; font-size: .78rem; line-height: 1.25; }
   #history img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 9px; display: block; margin-bottom: 4px; }
+  /* charts view: the pictures drawn by report.py and nothing else */
+  #charts { display: none; max-width: 900px; padding-bottom: 28px; }
+  #charts a { display: block; background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 8px;
+    margin-bottom: 16px; }
+  #charts img { display: block; width: 100%; height: auto; }
+  body.charts-open #charts { display: block; }
+  body.charts-open :is(#home, #exam, #history, footer, .crops) { display: none !important; }
+  .top { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
   footer { color: var(--soft); font-size: .86rem; padding-block: 34px; }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 </style>
@@ -118,12 +126,15 @@
       <circle cx="24" cy="24" r="7" fill="#f2b134"/><circle cx="24" cy="24" r="3" fill="#11251b"/></svg>
     KrishiNetra
   </button>
+  <div class="top">
   <fieldset class="crops">
     <legend>Crop</legend>
     <label><input type="radio" name="crop" value="tomato" checked><span>Tomato</span></label>
     <label><input type="radio" name="crop" value="potato"><span>Potato</span></label>
     <label><input type="radio" name="crop" value="paddy"><span>Paddy</span></label>
   </fieldset>
+  <button id="charts-toggle" type="button" hidden>Charts</button>
+  </div>
 </header>
 
 <main>
@@ -214,6 +225,7 @@
     <h2>Checked so far</h2>
     <div></div>
   </section>
+  <section id="charts" aria-label="Model result charts"></section>
 </main>
 
 <footer>Demo model made in a student project. It always picks one of its disease classes, even for a photo that is not a leaf,
@@ -427,8 +439,22 @@ function showAnswer(exam) {
   $("save").disabled = false;
 }
 
-function showExam() { $("home").hidden = true; $("exam").hidden = false; }
-function showHome() { run++; $("home").hidden = false; $("exam").hidden = true; }
+function showExam() { closeCharts(); $("home").hidden = true; $("exam").hidden = false; }
+function showHome() { closeCharts(); run++; $("home").hidden = false; $("exam").hidden = true; }
+
+// the address ends in #charts while the charts are open, so the view can be linked to and "Back" works
+function syncCharts() {
+  const open = location.hash === "#charts";
+  document.body.classList.toggle("charts-open", open);
+  $("charts-toggle").textContent = open ? "Try a photo" : "Charts";
+  scrollTo(0, 0);
+  if (!open && !$("exam").hidden) fit();
+}
+function closeCharts() {
+  if (location.hash !== "#charts") return;
+  history.replaceState(null, "", location.pathname);
+  syncCharts();
+}
 
 async function ask(exam, blob, explain) {
   const response = await fetch(`/predict?crop=${exam.crop}${explain ? "&explain=1" : ""}`, { method: "POST", body: blob });
@@ -639,6 +665,22 @@ addEventListener("paste", (e) => {
   if (file) examine(file);
 });
 
+addEventListener("hashchange", syncCharts);
+$("charts-toggle").addEventListener("click", () => {
+  if (location.hash === "#charts") closeCharts(); else location.hash = "charts";
+});
+fetch("/charts").then((r) => r.json()).then((list) => {
+  $("charts").replaceChildren(...list.map(({ name, title }) => {
+    const link = document.createElement("a");
+    link.href = `/chart/${name}`; link.target = "_blank"; link.rel = "noopener";
+    const img = new Image();
+    img.src = link.href; img.alt = title;
+    link.append(img);
+    return link;
+  }));
+  $("charts-toggle").hidden = !list.length;
+  if (list.length) syncCharts();
+});
 fetch("/samples").then((r) => r.json()).then((list) => { samples = list; showGallery(); });
 </script>
 </body>

@@ -102,6 +102,10 @@ Double-click `demo\run_demo.bat`, or run `.venv\Scripts\python demo\app.py` and 
 
 The page shows the answer with a Grad-CAM heat-map ([`explain.py`](explain.py)) that can be compared with the photo by dragging, a "cover test" (hide a spot and ask again), layer pictures, and one-click sample photos from `demo_samples/` (make them with `data\make_samples.py`). The heat-map needs the PyTorch checkpoint the ONNX file was exported from, copied to `krishinetra.pt`; at start-up the app checks that both give the same logits. Grad-CAM is coarse (a 7x7 grid) and shows what pushed the answer, not how much leaf is infected.
 
+## Charts and preprocessing pictures
+
+`.venv\Scripts\python report.py --label "Model v1"` writes charts (01 to 07), preprocessing pictures (08 to 13), Grad-CAM examples (14) and one PDF of all of them to `runs/report/`. The demo page's **Charts** button shows charts 01 to 07 only.
+
 ## Not done yet
 
 Severity estimate, the `explain()` function for the API (Grad-CAM so far runs only in the demo page; how the API should produce heat-maps is still to be decided), `MODEL_CARD.md` and demo-photo checks.
