@@ -106,7 +106,7 @@ class Leaves(Dataset):
         return self.transform(image), self.index[row["label"]]
 
 
-def sampler_for(rows, generator):
+def sampler_for(rows, generator, boost=None):
     """Balance classes; inside a class, soften the dominance of the biggest source."""
     per_group = Counter((r["label"], r["source"]) for r in rows)
     per_class = Counter()
@@ -118,6 +118,7 @@ def sampler_for(rows, generator):
         / per_group[r["label"], r["source"]]
         for r in rows
     ]
+    weights = [w * (boost or {}).get(r["source"], 1.0) for w, r in zip(weights, rows)]
     return WeightedRandomSampler(weights, len(rows), replacement=True, generator=generator)
 
 
@@ -144,6 +145,19 @@ def main():
     parser.add_argument("--limit", type=int, help="images per class and split (smoke test)")
     parser.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     parser.add_argument("--no-pretrained", action="store_true")
+    parser.add_argument("--init", help="start from this checkpoint (fine-tuning)")
+    parser.add_argument(
+        "--boost-source",
+        action="append",
+        default=[],
+        metavar="NAME=FACTOR",
+        help="draw images of a source this many times more often",
+    )
+    parser.add_argument(
+        "--save-last",
+        action="store_true",
+        help="keep the final epoch instead of the best validation epoch",
+    )
     parser.add_argument("--strong", action="store_true", help="heavier augmentation + mixing")
     parser.add_argument("--exclude-source", action="append", default=[])
     parser.add_argument("--name", default=time.strftime("%Y%m%d_%H%M%S"))
@@ -174,7 +188,11 @@ def main():
     train_loader = DataLoader(
         Leaves(train_rows, args.data, classes, True, args.strong),
         batch_size=args.batch,
-        sampler=sampler_for(train_rows, generator),
+        sampler=sampler_for(
+            train_rows,
+            generator,
+            {k: float(v) for k, v in (b.split("=") for b in args.boost_source)},
+        ),
         pin_memory=args.device == "cuda",
         drop_last=len(train_rows) > args.batch,
         **common_args,
@@ -185,6 +203,9 @@ def main():
     val_domain = np.array([r["domain"] for r in val_rows])
 
     model = build_model(len(classes), args.arch, pretrained=not args.no_pretrained).to(args.device)
+    if args.init:
+        start_from = torch.load(args.init, map_location=args.device, weights_only=True)
+        model.load_state_dict(start_from["model"])
     optimiser = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=0.02)
     schedule = torch.optim.lr_scheduler.OneCycleLR(
         optimiser,
@@ -247,13 +268,16 @@ def main():
         checkpoint = {"model": model.state_dict(), "arch": args.arch, "classes": classes}
         if score > best:
             best, bad = score, 0
-            torch.save(checkpoint, run_dir / "best.pt")
+            if not args.save_last:
+                torch.save(checkpoint, run_dir / "best.pt")
         else:
             bad += 1
             if bad >= args.patience:
                 print(f"early stop: no improvement for {args.patience} epochs")
                 break
 
+    if args.save_last:
+        torch.save(checkpoint, run_dir / "best.pt")
     summary = dict(
         name=args.name,
         config=vars(args),

@@ -1,23 +1,23 @@
 {
   "test_lab": {
     "images": 1147,
-    "accuracy": 0.983435047951177,
-    "macro_f1": 0.9859981755603187,
-    "accuracy_crop_known": 0.986050566695728,
-    "macro_f1_crop_known": 0.9883988103976831
+    "accuracy": 0.9895379250217959,
+    "macro_f1": 0.9912554959235801,
+    "accuracy_crop_known": 0.99128160418483,
+    "macro_f1_crop_known": 0.9928477815230681
   },
   "test_plantdoc": {
     "images": 147,
-    "accuracy": 0.6598639455782312,
-    "macro_f1": 0.6743376462565678,
-    "accuracy_crop_known": 0.7891156462585034,
-    "macro_f1_crop_known": 0.802000613747372
+    "accuracy": 0.6938775510204082,
+    "macro_f1": 0.7050075285369403,
+    "accuracy_crop_known": 0.7959183673469388,
+    "macro_f1_crop_known": 0.8110007305762023
   },
   "test_field_seen": {
     "images": 477,
-    "accuracy": 0.9748427672955975,
-    "macro_f1": 0.9745083736835549,
-    "accuracy_crop_known": 0.9748427672955975,
-    "macro_f1_crop_known": 0.9745083736835549
+    "accuracy": 0.9790356394129979,
+    "macro_f1": 0.9789585185430769,
+    "accuracy_crop_known": 0.9790356394129979,
+    "macro_f1_crop_known": 0.9789585185430769
   }
 }
