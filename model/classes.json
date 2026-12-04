@@ -1,0 +1,15 @@
+{
+  "classes": [
+    {"id": "tomato_early_blight", "crop": "tomato", "disease": "early_blight"},
+    {"id": "tomato_late_blight", "crop": "tomato", "disease": "late_blight"},
+    {"id": "tomato_leaf_curl_virus", "crop": "tomato", "disease": "leaf_curl_virus"},
+    {"id": "tomato_healthy", "crop": "tomato", "disease": "healthy"},
+    {"id": "potato_early_blight", "crop": "potato", "disease": "early_blight"},
+    {"id": "potato_late_blight", "crop": "potato", "disease": "late_blight"},
+    {"id": "potato_healthy", "crop": "potato", "disease": "healthy"},
+    {"id": "paddy_blast", "crop": "paddy", "disease": "blast"},
+    {"id": "paddy_brown_spot", "crop": "paddy", "disease": "brown_spot"},
+    {"id": "paddy_bacterial_leaf_blight", "crop": "paddy", "disease": "bacterial_leaf_blight"},
+    {"id": "paddy_healthy", "crop": "paddy", "disease": "healthy"}
+  ]
+}

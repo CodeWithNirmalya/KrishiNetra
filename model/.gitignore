@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+data/raw/
+data/processed/
+runs/*
+!runs/*summary*
+*.pt
+*.pth
+*.onnx
+!placeholder/*.onnx
+demo_photos/

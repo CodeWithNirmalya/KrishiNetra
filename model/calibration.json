@@ -1,0 +1,92 @@
+{
+  "temperature": 1.2656,
+  "confidence_threshold": 0.75,
+  "apply_crop_mask": true,
+  "threshold_rule": "lowest with precision >= 0.85 on dev_plantdoc",
+  "dev_curve": [
+    {
+      "threshold": 0.5,
+      "accepted": 0.96,
+      "precision": 0.773
+    },
+    {
+      "threshold": 0.55,
+      "accepted": 0.901,
+      "precision": 0.791
+    },
+    {
+      "threshold": 0.6,
+      "accepted": 0.832,
+      "precision": 0.821
+    },
+    {
+      "threshold": 0.65,
+      "accepted": 0.762,
+      "precision": 0.818
+    },
+    {
+      "threshold": 0.7,
+      "accepted": 0.733,
+      "precision": 0.824
+    },
+    {
+      "threshold": 0.75,
+      "accepted": 0.653,
+      "precision": 0.864
+    },
+    {
+      "threshold": 0.8,
+      "accepted": 0.584,
+      "precision": 0.864
+    },
+    {
+      "threshold": 0.85,
+      "accepted": 0.495,
+      "precision": 0.86
+    },
+    {
+      "threshold": 0.9,
+      "accepted": 0.277,
+      "precision": 0.929
+    },
+    {
+      "threshold": 0.95,
+      "accepted": 0.069,
+      "precision": 0.857
+    }
+  ],
+  "report": {
+    "dev_plantdoc": {
+      "images": 101,
+      "ece_before": 0.1038,
+      "ece_after": 0.0886,
+      "share_retake": 0.3465,
+      "accuracy_accepted": 0.8636,
+      "accuracy_rejected": 0.5429
+    },
+    "test_plantdoc": {
+      "images": 147,
+      "ece_before": 0.0906,
+      "ece_after": 0.0848,
+      "share_retake": 0.3469,
+      "accuracy_accepted": 0.9062,
+      "accuracy_rejected": 0.5686
+    },
+    "test_lab": {
+      "images": 1147,
+      "ece_before": 0.0443,
+      "ece_after": 0.0943,
+      "share_retake": 0.0445,
+      "accuracy_accepted": 0.9982,
+      "accuracy_rejected": 0.7255
+    },
+    "test_field_seen": {
+      "images": 477,
+      "ece_before": 0.0415,
+      "ece_after": 0.0926,
+      "share_retake": 0.0419,
+      "accuracy_accepted": 0.9891,
+      "accuracy_rejected": 0.65
+    }
+  }
+}
