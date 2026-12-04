@@ -1,92 +1,87 @@
 {
-  "temperature": 1.1645,
-  "confidence_threshold": 0.7,
+  "temperature": 1.2987,
+  "confidence_threshold": 0.75,
   "apply_crop_mask": true,
   "threshold_rule": "lowest with precision >= 0.85 on dev_plantdoc",
   "dev_curve": [
     {
       "threshold": 0.5,
       "accepted": 0.941,
-      "precision": 0.789
+      "precision": 0.779
     },
     {
       "threshold": 0.55,
-      "accepted": 0.881,
-      "precision": 0.831
+      "accepted": 0.911,
+      "precision": 0.783
     },
     {
       "threshold": 0.6,
-      "accepted": 0.851,
-      "precision": 0.837
+      "accepted": 0.861,
+      "precision": 0.805
     },
     {
       "threshold": 0.65,
-      "accepted": 0.812,
-      "precision": 0.829
+      "accepted": 0.861,
+      "precision": 0.805
     },
     {
       "threshold": 0.7,
-      "accepted": 0.743,
-      "precision": 0.853
+      "accepted": 0.802,
+      "precision": 0.815
     },
     {
       "threshold": 0.75,
-      "accepted": 0.683,
-      "precision": 0.855
+      "accepted": 0.703,
+      "precision": 0.859
     },
     {
       "threshold": 0.8,
-      "accepted": 0.634,
-      "precision": 0.875
+      "accepted": 0.594,
+      "precision": 0.833
     },
     {
       "threshold": 0.85,
-      "accepted": 0.505,
-      "precision": 0.863
+      "accepted": 0.455,
+      "precision": 0.848
     },
     {
       "threshold": 0.9,
-      "accepted": 0.386,
-      "precision": 0.897
-    },
-    {
-      "threshold": 0.95,
-      "accepted": 0.089,
-      "precision": 1.0
+      "accepted": 0.257,
+      "precision": 0.923
     }
   ],
   "report": {
     "dev_plantdoc": {
       "images": 101,
-      "ece_before": 0.0911,
-      "ece_after": 0.0817,
-      "share_retake": 0.2574,
-      "accuracy_accepted": 0.8533,
-      "accuracy_rejected": 0.5385
+      "ece_before": 0.125,
+      "ece_after": 0.0838,
+      "share_retake": 0.297,
+      "accuracy_accepted": 0.8592,
+      "accuracy_rejected": 0.5333
     },
     "test_plantdoc": {
       "images": 147,
-      "ece_before": 0.0658,
-      "ece_after": 0.0707,
-      "share_retake": 0.2857,
-      "accuracy_accepted": 0.8857,
-      "accuracy_rejected": 0.5714
+      "ece_before": 0.0872,
+      "ece_after": 0.0508,
+      "share_retake": 0.3537,
+      "accuracy_accepted": 0.8947,
+      "accuracy_rejected": 0.6154
     },
     "test_lab": {
       "images": 1147,
-      "ece_before": 0.0467,
-      "ece_after": 0.0775,
-      "share_retake": 0.0218,
-      "accuracy_accepted": 0.9964,
-      "accuracy_rejected": 0.76
+      "ece_before": 0.049,
+      "ece_after": 0.1084,
+      "share_retake": 0.041,
+      "accuracy_accepted": 1.0,
+      "accuracy_rejected": 0.7872
     },
     "test_field_seen": {
       "images": 477,
-      "ece_before": 0.05,
-      "ece_after": 0.0802,
-      "share_retake": 0.0314,
-      "accuracy_accepted": 0.987,
-      "accuracy_rejected": 0.7333
+      "ece_before": 0.0448,
+      "ece_after": 0.1041,
+      "share_retake": 0.0587,
+      "accuracy_accepted": 0.9911,
+      "accuracy_rejected": 0.7857
     }
   }
 }

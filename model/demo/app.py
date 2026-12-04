@@ -34,6 +34,7 @@ from common import IMAGE_SIZE, MEAN, MODEL_DIR, STD, load_classes, preprocess  #
 MAX_BYTES = 15 * 1024 * 1024
 # result charts only: the preprocessing pictures report.py also draws belong in the documents
 CHARTS = {
+    "00_before_after_farm_photos.png": "Before and after adding farm photos",
     "01_accuracy_by_test_set.png": "Accuracy on each test set",
     "02_per_disease_field.png": "Accuracy for each disease on field photos",
     "03_confusion_field.png": "Which diseases get confused with which",

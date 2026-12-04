@@ -1,7 +1,7 @@
 """Pictures to show the work: result charts and preprocessing outputs, as PNGs and one PDF.
 
   python report.py [--model krishinetra.onnx] [--calibration calibration.json]
-                   [--label "Model v1"] [--out runs/report]
+                   [--label "Model v2"] [--previous runs/F_finetune/model.onnx] [--out runs/report]
 
 Reads data/processed and the run summaries; changes nothing. Test numbers are computed
 from the ONNX file given, so the charts always describe that model.
@@ -47,7 +47,8 @@ RUNS = [
     ("B_strong", "Small, strong\naugmentation"),
     ("C_strong_pd", "Small + half of\nPlantDoc"),
     ("D_large_pd", "Large + half of\nPlantDoc"),
-    ("F_finetune", "Large,\nfine-tuned"),
+    ("F_finetune", "Large,\nfine-tuned (v1)"),
+    ("G_farm_warm", "More farm\nphotos (v2)"),
 ]
 
 plt.rcParams.update(
@@ -151,6 +152,31 @@ class Scores:
         return float((preds == truth).mean()), len(truth)
 
 
+def chart_before_after(report, scores, previous):
+    names = [(s, t) for s, t in TESTS if s in scores.parts]
+    fig, ax = plt.subplots(figsize=(10, 1.1 * len(names) + 1.4))
+    y = np.arange(len(names))
+    for offset, model, color, text in [
+        (-0.19, previous, ORANGE, "v1, before the new farm photos"),
+        (0.19, scores, BLUE, "v2, after"),
+    ]:
+        values = [model.accuracy(s, True)[0] for s, _ in names]
+        bars = ax.barh(y + offset, values, 0.36, color=color, label=text)
+        bar_ends(ax, bars, values)
+    ax.set_yticks(y, [f"{t}\n{scores.accuracy(s, True)[1]} photos" for s, t in names])
+    ax.invert_yaxis()
+    ax.set_xlim(0, 1.12)
+    percent_axis(ax)
+    ax.legend(loc="lower center", bbox_to_anchor=(0.4, 1.0), ncol=2)
+    ax.set_title("What adding farm photos changed (crop chosen)", pad=30)
+    report.save(
+        fig,
+        "00_before_after_farm_photos",
+        "v2 trained on the other half of the whole-plant paddy set, so that gain is not proof "
+        "for new farms.",
+    )
+
+
 def chart_test_sets(report, scores, label):
     names = [(s, t) for s, t in TESTS if s in scores.parts]
     fig, ax = plt.subplots(figsize=(10, 1.1 * len(names) + 1.4))
@@ -171,8 +197,8 @@ def chart_test_sets(report, scores, label):
     report.save(
         fig,
         "01_accuracy_by_test_set",
-        "None of these photos were trained on. The further a photo is from what the model learned, "
-        "the worse it does.",
+        "None of these exact photos were trained on. The model did train on the other half of the "
+        "whole-plant paddy set.",
     )
 
 
@@ -298,18 +324,22 @@ def chart_runs(report, rows, data, classes):
     ax.set_ylim(0, 1)
     percent_axis(ax, "y")
     ax.legend(loc="upper left", ncol=2)
-    ax.set_title("How the first model improved, step by step")
+    ax.set_title("Comparison of the training runs")
     report.save(
         fig,
         "05_model_comparison",
-        f"{len(dev)} tuning photos (field), used to choose between runs. "
-        "Test photos played no part.",
+        f"{len(dev)} tuning photos from one source (PlantDoc). A few points here is only a few "
+        "photos.",
     )
 
 
 def chart_training(report):
     runs = []
-    for name, text in [("D_large_pd", "Main training"), ("F_finetune", "Fine-tuning")]:
+    for name, text in [
+        ("D_large_pd", "Main training"),
+        ("F_finetune", "Fine-tuning"),
+        ("G_farm_warm", "Farm photo round"),
+    ]:
         path = MODEL_DIR / "runs" / f"summary_{name}.json"
         if path.is_file():
             runs.append((text, json.loads(path.read_text())["history"]))
@@ -337,8 +367,8 @@ def chart_training(report):
     report.save(
         fig,
         "06_training_curves",
-        "Validation photos come from the training collections, "
-        "so this score is far higher than field accuracy.",
+        "Validation photos come from the training collections, so these scores are far higher "
+        "than field accuracy. The set grew in the last round.",
     )
 
 
@@ -357,7 +387,7 @@ def chart_data(report, rows, classes):
         color=ORANGE,
         edgecolor="white",
         linewidth=1.5,
-        label="Added later (farm photo round)",
+        label="Added in the second round (model v2)",
     )
     for i, (a, b) in enumerate(zip(first, added)):
         ax.text(a + b + 15, i, f"{a + b}" + (f"  (+{b})" if b else ""), va="center", fontsize=10)
@@ -662,7 +692,8 @@ def main():
     parser.add_argument("--data", default=str(MODEL_DIR / "data" / "processed"))
     parser.add_argument("--raw", default=str(MODEL_DIR / "data" / "raw"))
     parser.add_argument("--samples", default=str(MODEL_DIR / "demo_samples"))
-    parser.add_argument("--label", default="Model v1")
+    parser.add_argument("--label", default="Model v2")
+    parser.add_argument("--previous", default=str(MODEL_DIR / "runs" / "F_finetune" / "model.onnx"))
     parser.add_argument("--out", default=str(MODEL_DIR / "runs" / "report"))
     args = parser.parse_args()
 
@@ -676,6 +707,8 @@ def main():
         old.unlink()
 
     scores = Scores(args.model, rows, data, classes)
+    if Path(args.previous).is_file():
+        chart_before_after(report, scores, Scores(args.previous, rows, data, classes))
     chart_test_sets(report, scores, args.label)
     chart_per_class(report, scores, args.label)
     chart_threshold(report, scores, calibration, args.label)

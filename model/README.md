@@ -19,7 +19,7 @@ MobileNetV3 classifier for tomato, potato and paddy leaf diseases, exported to O
 1. Keep only the logits of the requested crop (class ids start with `tomato_`, `potato_` or `paddy_`).
 2. Divide them by `temperature` from [`calibration.json`](calibration.json).
 3. Softmax. The largest value is the confidence.
-4. If confidence is below `confidence_threshold` (0.70), ask for a retake.
+4. If confidence is below `confidence_threshold` (0.75), ask for a retake.
 
 A photo that is not a leaf of that crop can still get a confident answer. Nothing here detects "not a leaf".
 
@@ -29,45 +29,48 @@ Tomato: early blight, late blight, leaf curl virus, healthy. Potato: early bligh
 
 ## Results
 
-Model v1: MobileNetV3-Large, with a final fine-tuning pass (run `F_finetune`). Full per-class tables: [`runs/metrics_summary.md`](runs/metrics_summary.md).
+Model v2: MobileNetV3-Large (run `G_farm_warm`: v1 trained further with new farm photos). Full per-class tables: [`runs/metrics_summary.md`](runs/metrics_summary.md).
 
-| Test set | Images | Accuracy, all 11 classes | Accuracy, crop known |
-|---|---|---|---|
-| **Field photos from PlantDoc (strictest)** | 147 | **0.69** | **0.80** |
-| Lab photos (PlantVillage) | 1147 | 0.99 | 0.99 |
-| Field photos from training sources (optimistic) | 477 | 0.98 | 0.98 |
+| Test set | Images | v1, crop known | **v2, crop known** | v2, all 11 classes |
+|---|---|---|---|---|
+| Field photos from PlantDoc | 147 | 0.80 | **0.80** | 0.67 |
+| Potato farm never trained on (Indonesia) | 505 | 0.68 | **0.83** | 0.65 |
+| Whole-plant paddy (v2 trained on the other half of this set) | 62 | 0.03 | **0.81** | 0.81 |
+| Field photos from training sources (optimistic) | 477 | 0.98 | **0.98** | 0.98 |
+| Lab photos (PlantVillage) | 1147 | 0.99 | **0.99** | 0.99 |
 
-With the 0.70 threshold and crop known, on the PlantDoc test: 29% of photos are sent back for a retake; the accepted ones are 89% correct, the rejected ones would have been 57% correct.
+With the 0.75 threshold and crop known, on the PlantDoc test: 35% of photos are sent back for a retake; the accepted ones are 89% correct, the rejected ones would have been 62% correct.
 
 Read these with care:
 
-- **Quote the PlantDoc row.** The other two share cameras and backgrounds with training data.
-- **Potato is weak on field photos:** with the crop known, early blight recall is 0.60 and late blight 0.68.
-- **Healthy potato** has 114 lab training photos and no field test.
-- **Paddy has no independent field test.** Its numbers are optimistic. No paddy photo comes from Tamil Nadu.
-- PlantDoc photos were also used in training (a different 50%), so this is not a never-seen source. Without them, accuracy on PlantDoc was about 0.46 on the tuning split.
+- **Quote the PlantDoc and Indonesia rows.** The Indonesia set has only two potato classes (late blight, healthy).
+- **The paddy gain is not proof for new farms:** half of that set was trained on. No paddy test comes from a collection the model never saw, and no paddy photo comes from Tamil Nadu.
+- **Potato is still weak on PlantDoc:** with the crop known, early blight recall is 0.57 and late blight 0.64, each one photo lower than v1.
+- With all 11 classes open, PlantDoc accuracy fell from 0.69 to 0.67.
+- Half of PlantDoc was used in training, so it is not a never-seen source.
 - 147 images is a small test: expect several points of uncertainty.
 - Calibration is fitted for farm photos, so confidence on clean lab photos is lower than their real accuracy.
 
 ## How it was chosen
 
-Five models were compared on `dev_plantdoc` (101 images), never on the test photos.
+Runs were compared on tuning photos (`dev_plantdoc`, 101 images, and `val`).
 
-| Run | Setup | All classes | Crop known |
+| Run | Setup | PlantDoc tuning, all classes | PlantDoc tuning, crop known |
 |---|---|---|---|
 | small_v2 | Small, basic augmentation | 0.45 | 0.61 |
 | B_strong | Small, strong augmentation, no PlantDoc | 0.47 | 0.59 |
 | C_strong_pd | Small, strong augmentation, PlantDoc 50% | 0.60 | 0.76 |
 | D_large_pd | Large, strong augmentation, PlantDoc 50% | 0.68 | 0.75 |
-| **F_finetune** | D, then 12 more epochs at a low rate, PlantDoc drawn 4x more often | **0.73** | **0.77** |
+| F_finetune (v1) | D, then 12 more epochs at a low rate | 0.73 | 0.77 |
+| **G_farm_warm (v2)** | F, then 15 epochs with the farm photos added | **0.70** | **0.76** |
+| H_farm_full | From ImageNet on all photos, 25 epochs | 0.66 | 0.69 |
+| I_farm_finetune | H, then 12 more epochs | 0.71 | 0.73 |
 
-F's lead over D is a few photos out of 101, within noise; it was ahead on every tuning and validation measure.
-
-The first model (small_v2) was also scored on all 498 PlantDoc photos before they were re-split: 0.45 on all classes, 0.62 with the crop known.
+G was the best new run on `val` (0.975 against 0.941 for v1 on the same photos, which include sources v1 never saw). On PlantDoc tuning it is 3 photos behind v1. The decision to replace v1 also took the test results above into account, so those are slightly less independent than a test nobody looked at before choosing.
 
 ## Reproduce
 
-Run from `model/`, with Python 3.12 and an NVIDIA GPU.
+Run from `model/`, with Python 3.12 and an NVIDIA GPU. The order matters: v1 was trained before the farm photos were added.
 
 ```
 python -m venv .venv
@@ -77,12 +80,15 @@ python -m venv .venv
 .venv\Scripts\python data\prepare.py
 .venv\Scripts\python train.py --strong --arch large --batch 64 --lr 4e-4 --epochs 25 --patience 25 --name D_large_pd
 .venv\Scripts\python train.py --init runs\D_large_pd\best.pt --strong --arch large --batch 64 --lr 6e-5 --epochs 12 --patience 12 --boost-source plantdoc=4 --save-last --name F_finetune
-.venv\Scripts\python export_onnx.py --weights runs\F_finetune\best.pt --out krishinetra.onnx --split-csv data\processed\splits.csv
+.venv\Scripts\python data\download_farm.py
+.venv\Scripts\python data\prepare_extra.py
+.venv\Scripts\python train.py --init runs\F_finetune\best.pt --strong --arch large --batch 64 --lr 1.5e-4 --epochs 15 --patience 15 --boost-source plantdoc=3 --boost-source rice_dhan=3 --save-last --name G_farm_warm
+.venv\Scripts\python export_onnx.py --weights runs\G_farm_warm\best.pt --arch large --out krishinetra.onnx --split-csv data\processed\splits.csv
 .venv\Scripts\python evaluate.py --onnx krishinetra.onnx
 .venv\Scripts\python calibrate.py --onnx krishinetra.onnx
 ```
 
-Parity check of v1 on 50 real test images: max absolute logit difference 6.2e-06 (limit 1e-3).
+Parity check of v2 on 50 real test images: max absolute logit difference 5.6e-06 (limit 1e-3).
 
 ## Data
 
@@ -93,8 +99,9 @@ Sources and licences: [`data/README.md`](data/README.md). Near-duplicates are re
 | Version | Date | Notes |
 |---|---|---|
 | v1 | 2026-12-04 | First real model: 11 classes, MobileNetV3-Large, temperature scaling and retake threshold |
+| v2 | 2026-12-04 | Farm photos added; threshold now 0.75, temperature 1.30. Same classes and input |
 
-To publish: on GitHub open **Releases > Draft a new release**, create tag `model-v1`, attach `krishinetra.onnx`, `calibration.json` and `classes.json`, and publish.
+To publish: on GitHub open **Releases > Draft a new release**, create tag `model-v2`, attach `krishinetra.onnx`, `calibration.json` and `classes.json`, and publish.
 
 ## Try it in the browser
 
@@ -104,7 +111,7 @@ The page shows the answer with a Grad-CAM heat-map ([`explain.py`](explain.py)) 
 
 ## Charts and preprocessing pictures
 
-`.venv\Scripts\python report.py --label "Model v1"` writes charts (01 to 07), preprocessing pictures (08 to 13), Grad-CAM examples (14) and one PDF of all of them to `runs/report/`. The demo page's **Charts** button shows charts 01 to 07 only.
+`.venv\Scripts\python report.py` writes charts (00 to 07), preprocessing pictures (08 to 13), Grad-CAM examples (14) and one PDF of all of them to `runs/report/`. The demo page's **Charts** button shows charts 00 to 07 only.
 
 ## Not done yet
 
