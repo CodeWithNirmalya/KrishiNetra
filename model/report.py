@@ -455,12 +455,9 @@ def show_preprocessing(report, photo):
 
 def show_augmentation(report, rows, data, classes):
     train = [r for r in rows if r["split"] == "train" and r["source"] not in NEW_SOURCES]
-    field = [
-        r
-        for r in train
-        if r["label"] == "tomato_early_blight" and r["source"] == "tomato_netrokona"
-    ]
-    one = random.Random(3).choice(field)
+    # a PlantVillage leaf fills most of the frame, so the random crops still contain leaf
+    full = [r for r in train if r["label"] == "tomato_early_blight" and r["domain"] == "lab"]
+    one = random.Random(3).choice(full)
     torch.manual_seed(5)
     random.seed(5)
     dataset = Leaves([one], data, classes, True, True)
@@ -477,7 +474,7 @@ def show_augmentation(report, rows, data, classes):
         fig,
         "09_augmentation",
         "Random crops, flips, angles, colour changes, blur, compression and hidden patches. "
-        "Training photos only.",
+        "Training photos only. Now and then one comes out extreme, like variant 8.",
     )
 
     lab = [r for r in train if r["domain"] == "lab"]
