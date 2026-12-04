@@ -22,6 +22,8 @@ TITLES = {
     "test_lab": "Lab photos (held-out PlantVillage)",
     "test_plantdoc": "Field photos from PlantDoc, held out (strictest test)",
     "test_field_seen": "Field photos, held out from sources used in training (optimistic)",
+    "test_new_field": "Potato field photos from a source never used in training (Indonesia)",
+    "test_rice_field": "Whole-plant paddy field photos (other half of this set trained on)",
 }
 
 

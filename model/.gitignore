@@ -9,3 +9,4 @@ runs/*
 *.onnx
 !placeholder/*.onnx
 demo_photos/
+demo_samples/

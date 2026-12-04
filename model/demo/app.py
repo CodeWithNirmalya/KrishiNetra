@@ -5,6 +5,7 @@
 
 The heat-map needs the checkpoint the ONNX file was exported from (--checkpoint,
 default krishinetra.pt). Without it the page still gives answers.
+Sample photos shown on the page come from --samples (see data/make_samples.py).
 
 Only this computer can reach it unless you pass --host 0.0.0.0.
 """
@@ -13,16 +14,17 @@ import argparse
 import base64
 import io
 import json
+import re
 import sys
 import time
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
 import numpy as np
 import onnxruntime as ort
-from PIL import Image
+from PIL import Image, ImageOps
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
@@ -64,12 +66,12 @@ def map_grid(maps, count=16, tile=96, gap=4):
     return data_url(sheet)
 
 
-def heat_layer(cam, size=448):
-    """Smooth RGBA overlay: cold areas are see-through."""
+def heat_map(cam, size=224):
+    """The Grad-CAM grid smoothed up to a grey image (0-255) and the position of its peak."""
     smooth = Image.fromarray((cam * 255).astype(np.uint8)).resize((size, size), Image.BICUBIC)
-    values = np.asarray(smooth, np.float32) / 255
-    alpha = (np.clip((values - 0.12) / 0.6, 0, 1) * 215).astype(np.uint8)
-    return data_url(Image.fromarray(np.dstack([colourise(values), alpha]), "RGBA"))
+    values = np.asarray(smooth)
+    row, col = np.unravel_index(np.argmax(values), values.shape)
+    return data_url(smooth), [(int(col) + 0.5) / size, (int(row) + 0.5) / size]
 
 
 class Classifier:
@@ -134,19 +136,31 @@ class Classifier:
         seen = Image.fromarray((np.clip(pixels, 0, 1) * 255).round().astype(np.uint8))
         pictures = {"input": data_url(seen), "heat": None}
         if self.explainer:
-            from explain import peak_box
-
             cam, early, middle = self.explainer.run(chw, class_index)
-            pictures.update(
-                early=map_grid(early),
-                middle=map_grid(middle),
-                heat=heat_layer(cam),
-                box=peak_box(cam),
-            )
+            heat, peak = heat_map(cam)
+            pictures.update(early=map_grid(early), middle=map_grid(middle), heat=heat, peak=peak)
         return pictures
 
 
-def make_handler(classifier):
+def list_samples(folder):
+    """{"tomato/late_blight_1_plantdoc.jpg": (path, crop, disease)} for the sample photos."""
+    found = {}
+    for crop in ("tomato", "potato", "paddy"):
+        for path in sorted(Path(folder, crop).glob("*.jpg")):
+            disease = re.match(r"([a-z_]+?)_\d+_", path.name)
+            if disease:
+                found[f"{crop}/{path.name}"] = (path, crop, disease.group(1))
+    return found
+
+
+def thumbnail(path, size=220):
+    image = ImageOps.fit(Image.open(path).convert("RGB"), (size, size))
+    buffer = io.BytesIO()
+    image.save(buffer, "JPEG", quality=85)
+    return buffer.getvalue()
+
+
+def make_handler(classifier, samples):
     page = (HERE / "index.html").read_bytes()
 
     class Handler(BaseHTTPRequestHandler):
@@ -162,10 +176,18 @@ def make_handler(classifier):
             self.send(status, json.dumps({"error": message}).encode())
 
         def do_GET(self):
-            if urlparse(self.path).path == "/":
-                self.send(HTTPStatus.OK, page, "text/html; charset=utf-8")
-            else:
-                self.fail(HTTPStatus.NOT_FOUND, "not found")
+            url = urlparse(self.path)
+            if url.path == "/":
+                return self.send(HTTPStatus.OK, page, "text/html; charset=utf-8")
+            if url.path == "/samples":
+                listing = [{"id": k, "crop": c, "disease": d} for k, (_, c, d) in samples.items()]
+                return self.send(HTTPStatus.OK, json.dumps(listing).encode())
+            # only names from the listing are served, so no other file can be reached
+            sample = samples.get(unquote(url.path.removeprefix("/sample/")))
+            if url.path.startswith("/sample/") and sample:
+                body = thumbnail(sample[0]) if url.query == "thumb" else sample[0].read_bytes()
+                return self.send(HTTPStatus.OK, body, "image/jpeg")
+            self.fail(HTTPStatus.NOT_FOUND, "not found")
 
         def do_POST(self):
             url = urlparse(self.path)
@@ -191,11 +213,14 @@ def main():
     parser.add_argument("--model", default=str(MODEL_DIR / "krishinetra.onnx"))
     parser.add_argument("--calibration", default=str(MODEL_DIR / "calibration.json"))
     parser.add_argument("--checkpoint", default=str(MODEL_DIR / "krishinetra.pt"))
+    parser.add_argument("--samples", default=str(MODEL_DIR / "demo_samples"))
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8000)
     args = parser.parse_args()
     classifier = Classifier(args.model, args.calibration, args.checkpoint)
-    server = ThreadingHTTPServer((args.host, args.port), make_handler(classifier))
+    server = ThreadingHTTPServer(
+        (args.host, args.port), make_handler(classifier, list_samples(args.samples))
+    )
     print(f"Open http://127.0.0.1:{args.port}  (Ctrl+C to stop)", flush=True)
     server.serve_forever()
 

@@ -5,6 +5,9 @@ All sources below are public and need **no login**. Datasets are never committed
 ```
 python data/download.py     # fetches into data/raw (about 6 GB)
 python data/prepare.py      # maps to classes.json, removes duplicates, writes data/processed
+python data/download_farm.py   # second round of photos (see below)
+python data/prepare_extra.py   # adds them without changing the existing splits
+python data/make_samples.py --out demo_samples   # test photos for the demo page
 ```
 
 Run both from `model/`.
@@ -23,5 +26,23 @@ Run both from `model/`.
 | rice_ricey | [RiceyLeafDisease](https://data.mendeley.com/datasets/t46kkgh2yw/1) (originals) | paddy | field and indoor | CC BY 4.0 |
 
 CC BY 4.0 needs credit: keep this list in `MODEL_CARD.md`.
+
+### Second round (farm photos)
+
+All CC BY 4.0.
+
+| Key | Dataset | Used for | Photo type |
+|---|---|---|---|
+| potato_indonesia | [Potato, uncontrolled environment](https://data.mendeley.com/datasets/ptz377bwb8) (Healthy, Phytophthora) | **test only** | farm, on the plant |
+| rice_dhan | [Dhan-Shomadhan](https://data.mendeley.com/datasets/znsxdctwtt) (field background: brown spot, blast) | half train, half test | paddy field, many leaves |
+| potato_irish | [Irish Potato Leaf](https://zenodo.org/records/17553016), a sample (healthy, early blight) | train | farm; early blight leaves laid on soil |
+| potato_ethiopia | [Potato healthy and late blight](https://data.mendeley.com/datasets/v4w72bsts5) | train | farm and white board |
+| tomato_bd2025 | [Tomato, Bangladesh](https://data.mendeley.com/datasets/jttrv2w27r) | train | picked leaves on white paper |
+
+Looked at and left out: a Bangladeshi potato set made mostly of rotated copies
+(`d5b3fzpw3g`), a set collected from Google image searches (`354fsxwccb`, reuse rights doubtful),
+and the Irish potato set's late blight sample (small, and many photos did not look like late
+blight to us). The Zenodo download was stopped part-way because it was very slow, so a rerun
+fetches more early blight photos than the released model saw.
 
 Not used yet: Paddy Doctor (needs a Kaggle login, licence unconfirmed). See [DATASETS.md](DATASETS.md) for other candidates.

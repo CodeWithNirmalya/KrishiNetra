@@ -7,7 +7,6 @@ infected area.
 
 import threading
 
-import numpy as np
 import torch
 
 from common import build_model, load_classes
@@ -62,27 +61,3 @@ class Explainer:
             if cam.max() > 0:
                 cam = cam / cam.max()
             return cam, self.seen["early"], self.seen["middle"]
-
-
-def peak_box(cam, level=0.6):
-    """Box (x0, y0, x1, y1 as fractions) around the hot region that holds the maximum."""
-    if cam.max() <= 0:
-        return None
-    height, width = cam.shape
-    start = tuple(int(i) for i in np.unravel_index(np.argmax(cam), cam.shape))
-    region, todo = {start}, [start]
-    while todo:
-        r, c = todo.pop()
-        for cell in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):
-            inside = 0 <= cell[0] < height and 0 <= cell[1] < width
-            if inside and cell not in region and cam[cell] >= level * cam.max():
-                region.add(cell)
-                todo.append(cell)
-    rows = [r for r, _ in region]
-    cols = [c for _, c in region]
-    return [
-        min(cols) / width,
-        min(rows) / height,
-        (max(cols) + 1) / width,
-        (max(rows) + 1) / height,
-    ]
