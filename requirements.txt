@@ -1,0 +1,5 @@
+numpy
+scikit-learn
+requests
+APScheduler>=3.10
+pywebpush
