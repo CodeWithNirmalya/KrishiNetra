@@ -1,4 +1,5 @@
 import os, json, uuid
+from api_w3 import create_w3_router
 from datetime import datetime
 from fastapi import FastAPI, Depends, UploadFile, File, Form, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -112,3 +113,5 @@ def delete_my_data(device_id: str, db: Session = Depends(get_db)):
 def officer_login(b: LoginIn):
     if not check_login(b.username, b.password): raise HTTPException(401, "Wrong username or password")
     return TokenOut(access_token=make_token(b.username))
+
+app.include_router(create_w3_router(), prefix="/api/v1")
