@@ -2,26 +2,159 @@
 
 MobileNetV3 classifier for tomato, potato and paddy leaf diseases, exported to ONNX. Demo-grade. **Not for real agronomic decisions without expert verification.**
 
-## For W2 (API)
+## For the team: start here
+
+This is the `w1/model` branch. It carries the model files so you can use them straight after cloning:
+
+```
+git clone -b w1/model https://github.com/CodeWithNirmalya/KrishiNetra.git
+cd KrishiNetra/model
+```
+
+| File | What it is |
+|---|---|
+| `krishinetra.onnx` | The model (v2, 16.9 MB). Use this for answers |
+| `krishinetra.pt` | The same weights for PyTorch (17 MB). Needed only for the heat-map |
+| [`classes.json`](classes.json) | The 11 class ids, in output order |
+| [`calibration.json`](calibration.json) | `temperature` 1.2987 and `confidence_threshold` 0.75 |
+| [`common.py`](common.py) | `preprocess()` and `load_classes()` |
+| [`explain.py`](explain.py) | Grad-CAM heat-map |
+| `demo_samples/<crop>/` | 44 test photos, named `<disease>_<number>_<source>.jpg` |
+| `runs/report/` | Result charts, preprocessing pictures and one PDF of both |
+
+The model files and photos are normally kept out of git. They are on this branch so the team can build now. **Decide together before merging them into `main`:** files stay in git history even if deleted later.
+
+### What the model can and cannot do
+
+- 8 diseases and 3 healthy classes across tomato, potato and paddy. See [Classes](#classes).
+- The farmer must choose the crop. The model does not guess it for you.
+- It cannot tell that a photo is not a leaf of that crop. It may still answer confidently.
+- Potato is the weakest crop on web photos. Quote the figures in [Results](#results), not higher ones.
+- **No severity estimate yet.**
+- Demo-grade. Advice shown to farmers should say to confirm serious cases with a local officer.
+
+### W2: API
 
 | Item | Value |
 |---|---|
-| File | `krishinetra.onnx` (16.9 MB, release asset, not in git) |
-| Placeholder | `placeholder/krishinetra_placeholder.onnx`: random weights, correct shapes, returns the same output for any image |
 | Input | name `input`, float32, NCHW, `N x 3 x 224 x 224` |
-| Output | name `logits`, float32, `N x 11`, in [`classes.json`](classes.json) order |
-| CPU speed | about 2.5 ms per image on an i5-13450HX |
+| Output | name `logits`, float32, `N x 11`, in `classes.json` order |
+| Speed | about 2 to 3 ms per image on a laptop CPU or better |
+| Packages for answers | `onnxruntime`, `numpy`, `pillow` |
+| Extra packages for the heat-map | `torch`, `torchvision` |
 
-**Preprocessing** (copy `preprocess()` in [`common.py`](common.py)): apply EXIF orientation, convert to RGB, resize straight to 224x224 (bilinear, no crop), scale to 0-1, normalise with mean `(0.485, 0.456, 0.406)` and std `(0.229, 0.224, 0.225)`.
+**Preprocessing:** use `preprocess()` from `common.py`. It applies EXIF orientation, converts to RGB, resizes straight to 224x224 (bilinear, no crop), scales to 0-1 and normalises with mean `(0.485, 0.456, 0.406)` and std `(0.229, 0.224, 0.225)`.
 
-**Turning logits into an answer.** The accuracy figures below with "crop known", and the threshold, depend on steps 1 to 4:
+**Answer:** keep only the requested crop's logits, divide by `temperature`, softmax, and ask for a retake below `confidence_threshold`. The accuracy figures with "crop known" depend on exactly these steps.
 
-1. Keep only the logits of the requested crop (class ids start with `tomato_`, `potato_` or `paddy_`).
-2. Divide them by `temperature` from [`calibration.json`](calibration.json).
-3. Softmax. The largest value is the confidence.
-4. If confidence is below `confidence_threshold` (0.75), ask for a retake.
+This runs as written from `model/` (from `api/`, add `model/` to `sys.path` and build the paths from it):
 
-A photo that is not a leaf of that crop can still get a confident answer. Nothing here detects "not a leaf".
+<!-- example: diagnose -->
+```python
+import json
+
+import numpy as np
+import onnxruntime as ort
+
+from common import load_classes, preprocess
+
+classes = load_classes()
+with open("calibration.json", encoding="utf-8") as handle:
+    calibration = json.load(handle)
+session = ort.InferenceSession("krishinetra.onnx", providers=["CPUExecutionProvider"])
+
+
+def diagnose(image, crop):
+    """image: file path or PIL image. crop: "tomato", "potato" or "paddy"."""
+    allowed = [i for i, name in enumerate(classes) if name.startswith(crop + "_")]
+    if not allowed:
+        raise ValueError("unknown crop")
+    logits = session.run(["logits"], {"input": preprocess(image)[None]})[0][0]
+    z = logits[allowed] / calibration["temperature"]
+    probs = np.exp(z - z.max())
+    probs /= probs.sum()
+    best = int(probs.argmax())
+    class_id = classes[allowed[best]]
+    return {
+        "class_id": class_id,
+        "disease": class_id[len(crop) + 1 :],
+        "confidence": float(probs[best]),
+        "retake": bool(probs[best] < calibration["confidence_threshold"]),
+    }
+```
+
+For uploaded bytes, pass `PIL.Image.open(io.BytesIO(data))`, and return an error if it cannot be opened.
+
+When `retake` is true, do not show the disease as a diagnosis.
+
+**Test the retake behaviour** with these two:
+
+| Photo | Crop | Expected |
+|---|---|---|
+| `demo_samples/tomato/late_blight_1_tomato_netrokona.jpg` | tomato | `late_blight`, confidence about 0.87, no retake |
+| `demo_samples/potato/late_blight_4_plantdoc.jpg` | potato | confidence about 0.55, retake |
+
+**Heat-map** (optional field). It needs PyTorch and `krishinetra.pt`; the ONNX file alone cannot produce it. This returns the photo with the areas that drove the answer tinted orange:
+
+<!-- example: heatmap -->
+```python
+import numpy as np
+from PIL import Image, ImageOps
+
+from common import load_classes, preprocess
+from explain import Explainer
+
+explainer = Explainer("krishinetra.pt")
+
+
+def heat_map(image_path, class_id):
+    cam, _, _ = explainer.run(preprocess(image_path), load_classes().index(class_id))
+    photo = ImageOps.exif_transpose(Image.open(image_path)).convert("RGB")
+    mask = Image.fromarray((cam * 255).astype(np.uint8)).resize(photo.size, Image.BICUBIC)
+    tint = Image.new("RGB", photo.size, (255, 120, 0))
+    return Image.composite(tint, photo, mask.point(lambda value: int(value * 0.6)))
+```
+
+If the hosting plan cannot fit PyTorch, return no heat-map for now and tell W1. Other ways of making it are not built.
+
+**Open points between W1 and W2:** whether the API produces the heat-map this way; the severity field (empty until built); and `docs/openapi.yaml`, which is not on GitHub yet, so W1 has not checked the field names against it.
+
+### W3: outbreak, risk and alerts
+
+Suggestions, since these rules are W3's to decide:
+
+- Use the class ids from `classes.json` for detections and simulated data.
+- Diseases to cluster and to set risk rules for: `tomato_early_blight`, `tomato_late_blight`, `tomato_leaf_curl_virus`, `potato_early_blight`, `potato_late_blight`, `paddy_blast`, `paddy_brown_spot`, `paddy_bacterial_leaf_blight`.
+- `*_healthy` results should not form clusters.
+- Do not count retake results as detections.
+- There is no severity value to weight by yet.
+
+### W4: farmer app
+
+- Make the farmer choose the crop before sending the photo.
+- Ask for one leaf, filling most of the frame, in good light. Whole-plant and cluttered photos are harder.
+- If you shrink the photo on the phone, keep its rotation correct.
+- On a retake result, show "Please take another photo", not a disease. Expect this often: 35% of the PlantDoc field test.
+- Handle a missing heat-map and a missing severity.
+- Label the heat-map "areas that influenced the answer". It is coarse and is **not** the infected area.
+- `retake: false` is not certainty: accepted PlantDoc photos were 89% correct.
+
+### W5: map, alerts and officer dashboard
+
+- The class ids and the healthy and retake notes above apply to the mock API too.
+- For officers, show the photo beside the disease and confidence, so the officer can judge it. A heat-map, if sent, is a hint and not proof.
+
+### Try it on your own laptop
+
+Windows, Python 3.12, no GPU needed:
+
+```
+python -m venv .venv
+.venv\Scripts\pip install torch torchvision onnxruntime numpy pillow
+.venv\Scripts\python demo\app.py
+```
+
+Then open <http://127.0.0.1:8000>.
 
 ## Classes
 
@@ -92,7 +225,7 @@ Parity check of v2 on 50 real test images: max absolute logit difference 5.6e-06
 
 ## Data
 
-Sources and licences: [`data/README.md`](data/README.md). Near-duplicates are removed before splitting. Several sources contain rotated or mirrored copies (one paddy set shrank from 4,624 files to about 255), and some copies with small rotations may remain.
+Sources and licences: [`data/README.md`](data/README.md). The photos in `demo_samples/` and inside the report pictures come from those datasets (CC0 or CC BY 4.0); keep that credit list with them. Near-duplicates are removed before splitting. Several sources contain rotated or mirrored copies (one paddy set shrank from 4,624 files to about 255), and some copies with small rotations may remain.
 
 ## Releases
 
@@ -101,13 +234,13 @@ Sources and licences: [`data/README.md`](data/README.md). Near-duplicates are re
 | v1 | 2026-12-04 | First real model: 11 classes, MobileNetV3-Large, temperature scaling and retake threshold |
 | v2 | 2026-12-04 | Farm photos added; threshold now 0.75, temperature 1.30. Same classes and input |
 
-To publish: on GitHub open **Releases > Draft a new release**, create tag `model-v2`, attach `krishinetra.onnx`, `calibration.json` and `classes.json`, and publish.
+The model files are on the `w1/model` branch. No GitHub release has been published.
 
 ## Try it in the browser
 
 Double-click `demo\run_demo.bat`, or run `.venv\Scripts\python demo\app.py` and open <http://127.0.0.1:8000>. It listens on this computer only.
 
-The page shows the answer with a Grad-CAM heat-map ([`explain.py`](explain.py)) that can be compared with the photo by dragging, a "cover test" (hide a spot and ask again), layer pictures, and one-click sample photos from `demo_samples/` (make them with `data\make_samples.py`). The heat-map needs the PyTorch checkpoint the ONNX file was exported from, copied to `krishinetra.pt`; at start-up the app checks that both give the same logits. Grad-CAM is coarse (a 7x7 grid) and shows what pushed the answer, not how much leaf is infected.
+The page shows the answer with a Grad-CAM heat-map ([`explain.py`](explain.py)) that can be compared with the photo by dragging, a "cover test" (hide a spot and ask again), layer pictures, and one-click sample photos from `demo_samples/` (make them with `data\make_samples.py`). The heat-map needs the PyTorch checkpoint the ONNX file was exported from (`krishinetra.pt`); at start-up the app checks that both give the same logits. Grad-CAM is coarse (a 7x7 grid) and shows what pushed the answer, not how much leaf is infected.
 
 ## Charts and preprocessing pictures
 
@@ -115,4 +248,4 @@ The page shows the answer with a Grad-CAM heat-map ([`explain.py`](explain.py)) 
 
 ## Not done yet
 
-Severity estimate, the `explain()` function for the API (Grad-CAM so far runs only in the demo page; how the API should produce heat-maps is still to be decided), `MODEL_CARD.md` and demo-photo checks.
+Severity estimate, the single `explain()` function for the API (heat-map and severity together), `MODEL_CARD.md` and demo-photo checks.
