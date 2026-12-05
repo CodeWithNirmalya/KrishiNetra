@@ -1,0 +1,11 @@
+{
+"Tomato___Late_blight":{"name":"Tomato - Late blight","advice":["Remove and destroy infected leaves and plants; do not compost them.","Avoid overhead watering and keep leaves dry.","Improve spacing and airflow between plants.","Ask your local agriculture officer which fungicide is approved for your area."]},
+"Tomato___Early_blight":{"name":"Tomato - Early blight","advice":["Remove lower infected leaves.","Mulch the soil to stop spore splash and rotate crops yearly.","Water at the base of the plant.","Confirm any fungicide choice with your local officer."]},
+"Potato___Late_blight":{"name":"Potato - Late blight","advice":["Remove infected plants quickly; it spreads fast in cool, humid weather.","Do not store tubers from infected plants.","Hill soil well around stems.","Contact your local officer promptly for treatment guidance."]},
+"Potato___Early_blight":{"name":"Potato - Early blight","advice":["Remove infected leaves and avoid plant stress.","Use balanced fertiliser and rotate crops.","Ask your local officer about approved treatments."]},
+"Apple___Apple_scab":{"name":"Apple - Apple scab","advice":["Rake and destroy fallen leaves in autumn.","Prune for airflow.","Ask your local officer about a spray schedule."]},
+"Corn_(maize)___Common_rust_":{"name":"Maize - Common rust","advice":["Check nearby plants for rust pustules.","Plant resistant hybrids next season.","Consult your local officer if more than a few leaves are affected."]},
+"Grape___Black_rot":{"name":"Grape - Black rot","advice":["Remove mummified berries and infected leaves.","Keep the canopy open for airflow.","Ask your local officer about timing of protective sprays."]},
+"Tomato___healthy":{"name":"Tomato - Healthy","advice":["No disease detected. Keep monitoring the plants regularly."]},
+"default":{"name":"Possible plant disease","advice":["Take a clear, close, well-lit photo of a single leaf and retry.","Please confirm with your local agriculture officer before treating."]}
+}
