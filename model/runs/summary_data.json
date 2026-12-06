@@ -1,0 +1,146 @@
+{
+  "counts": {
+    "tomato_early_blight": {
+      "train": 1366,
+      "val": 172,
+      "test_lab": 150,
+      "test_field_seen": 72,
+      "dev_plantdoc": 16,
+      "test_plantdoc": 23
+    },
+    "tomato_late_blight": {
+      "train": 1646,
+      "val": 209,
+      "test_lab": 225,
+      "test_field_seen": 59,
+      "dev_plantdoc": 20,
+      "test_plantdoc": 29
+    },
+    "tomato_leaf_curl_virus": {
+      "train": 1841,
+      "val": 234,
+      "test_lab": 225,
+      "test_field_seen": 84,
+      "dev_plantdoc": 15,
+      "test_plantdoc": 22
+    },
+    "tomato_healthy": {
+      "train": 1711,
+      "val": 219,
+      "test_lab": 225,
+      "test_field_seen": 69,
+      "dev_plantdoc": 13,
+      "test_plantdoc": 18
+    },
+    "potato_early_blight": {
+      "train": 798,
+      "val": 100,
+      "test_lab": 150,
+      "test_field_seen": 0,
+      "dev_plantdoc": 20,
+      "test_plantdoc": 30
+    },
+    "potato_late_blight": {
+      "train": 788,
+      "val": 99,
+      "test_lab": 149,
+      "test_field_seen": 0,
+      "dev_plantdoc": 17,
+      "test_plantdoc": 25
+    },
+    "potato_healthy": {
+      "train": 114,
+      "val": 15,
+      "test_lab": 23,
+      "test_field_seen": 0,
+      "dev_plantdoc": 0,
+      "test_plantdoc": 0
+    },
+    "paddy_blast": {
+      "train": 247,
+      "val": 31,
+      "test_lab": 0,
+      "test_field_seen": 31,
+      "dev_plantdoc": 0,
+      "test_plantdoc": 0
+    },
+    "paddy_brown_spot": {
+      "train": 507,
+      "val": 64,
+      "test_lab": 0,
+      "test_field_seen": 64,
+      "dev_plantdoc": 0,
+      "test_plantdoc": 0
+    },
+    "paddy_bacterial_leaf_blight": {
+      "train": 465,
+      "val": 59,
+      "test_lab": 0,
+      "test_field_seen": 59,
+      "dev_plantdoc": 0,
+      "test_plantdoc": 0
+    },
+    "paddy_healthy": {
+      "train": 318,
+      "val": 39,
+      "test_lab": 0,
+      "test_field_seen": 39,
+      "dev_plantdoc": 0,
+      "test_plantdoc": 0
+    }
+  },
+  "train_images_by_source": {
+    "potato_early_blight|plantdoc": 51,
+    "potato_late_blight|plantdoc": 42,
+    "tomato_early_blight|plantdoc": 39,
+    "tomato_healthy|plantdoc": 31,
+    "tomato_late_blight|plantdoc": 50,
+    "tomato_leaf_curl_virus|plantdoc": 37,
+    "potato_early_blight|plantvillage": 747,
+    "potato_healthy|plantvillage": 114,
+    "potato_late_blight|plantvillage": 746,
+    "tomato_early_blight|plantvillage": 750,
+    "tomato_healthy|plantvillage": 1125,
+    "tomato_late_blight|plantvillage": 1125,
+    "tomato_leaf_curl_virus|plantvillage": 1125,
+    "paddy_bacterial_leaf_blight|rice_bd": 271,
+    "paddy_brown_spot|rice_bd": 277,
+    "paddy_healthy|rice_bd": 201,
+    "paddy_bacterial_leaf_blight|rice_ricey": 135,
+    "paddy_blast|rice_ricey": 184,
+    "paddy_brown_spot|rice_ricey": 149,
+    "paddy_healthy|rice_ricey": 117,
+    "paddy_bacterial_leaf_blight|rice_sethy": 59,
+    "paddy_blast|rice_sethy": 63,
+    "paddy_brown_spot|rice_sethy": 81,
+    "tomato_early_blight|tomato_diu": 142,
+    "tomato_healthy|tomato_diu": 80,
+    "tomato_late_blight|tomato_diu": 86,
+    "tomato_leaf_curl_virus|tomato_diu": 269,
+    "tomato_early_blight|tomato_netrokona": 372,
+    "tomato_healthy|tomato_netrokona": 383,
+    "tomato_late_blight|tomato_netrokona": 355,
+    "tomato_leaf_curl_virus|tomato_netrokona": 373,
+    "tomato_early_blight|tomato_pakistan": 63,
+    "tomato_healthy|tomato_pakistan": 92,
+    "tomato_late_blight|tomato_pakistan": 30,
+    "tomato_leaf_curl_virus|tomato_pakistan": 37
+  },
+  "removed": {
+    "conflicting labels: plantdoc": 50,
+    "duplicate: plantdoc": 12,
+    "conflicting labels: tomato_pakistan": 27,
+    "duplicate: tomato_pakistan": 146,
+    "duplicate: tomato_diu": 126,
+    "duplicate: tomato_netrokona": 44,
+    "conflicting labels: tomato_diu": 18,
+    "conflicting labels: tomato_netrokona": 105,
+    "conflicting labels: plantvillage": 4,
+    "duplicate: rice_bd": 87,
+    "conflicting labels: rice_bd": 6,
+    "duplicate: rice_ricey": 176,
+    "conflicting labels: rice_ricey": 2,
+    "duplicate: rice_sethy": 4369,
+    "duplicate: plantvillage": 58
+  }
+}
