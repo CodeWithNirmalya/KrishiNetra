@@ -1,0 +1,133 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { motion } from 'framer-motion';
+import { Compass, FlaskConical, Layers, MapPin, Users } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import { fetchClusters } from '../api/client';
+import { Cluster, ClusterStatus } from '../api/types';
+import { formatDiseaseName, formatRelativeTime } from '../utils/format';
+import { ClusterMap } from '../components/map/ClusterMap';
+
+export const OutbreakMapPage: React.FC = () => {
+  const { isDemo, token, selectedVillage } = useAuth();
+  const [clusters, setClusters] = useState<Cluster[]>([]);
+  const [statusFilter, setStatusFilter] = useState<ClusterStatus | 'all'>('all');
+  const [selected, setSelected] = useState<Cluster | null>(null);
+
+  useEffect(() => {
+    fetchClusters(isDemo, token)
+      .then((data) => {
+        setClusters(data);
+        setSelected((prev) => prev || data[0] || null);
+      })
+      .catch(() => {});
+  }, [isDemo, token]);
+
+  const visibleClusters = useMemo(
+    () => (statusFilter === 'all' ? clusters : clusters.filter((c) => c.status === statusFilter)),
+    [clusters, statusFilter]
+  );
+
+  return (
+    <div className="space-y-5">
+      {/* Header & Layer Controls */}
+      <div className="glass-panel flex flex-wrap items-center justify-between gap-4 rounded-2xl p-4">
+        <div>
+          <div className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-wider text-emerald-300">
+            <Compass className="h-3.5 w-3.5" />
+            <span>Spatial Outbreak Radar · 5 km Alert Radius</span>
+          </div>
+          <h1 className="mt-1 font-display text-xl font-bold text-emerald-50">
+            Regional Crop Disease Map
+          </h1>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Layers className="h-4 w-4 text-emerald-300/70 mr-1" />
+          {(['all', 'pending', 'confirmed', 'dismissed'] as const).map((st) => (
+            <button
+              key={st}
+              onClick={() => setStatusFilter(st)}
+              className={`rounded-lg px-3 py-1.5 font-mono text-xs uppercase tracking-wider transition ${
+                statusFilter === st
+                  ? 'bg-emerald-500 text-[#04120D] font-semibold'
+                  : 'border border-emerald-300/15 bg-[#04120D]/70 text-emerald-200/75 hover:border-emerald-400/40'
+              }`}
+            >
+              {st}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Map + Reactive Side Panel */}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+        <div className="lg:col-span-8">
+          <ClusterMap
+            clusters={visibleClusters}
+            selectedCluster={selected}
+            onSelectCluster={setSelected}
+            villageCenter={[selectedVillage.lat, selectedVillage.lon]}
+            heightClass="h-[520px]"
+            zoom={11}
+          />
+        </div>
+
+        <div className="space-y-4 lg:col-span-4">
+          <div className="glass-panel rounded-2xl p-5">
+            <div className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-wider text-emerald-300">
+              <MapPin className="h-3.5 w-3.5" />
+              <span>Active Village Reference</span>
+            </div>
+            <h2 className="mt-1.5 font-display text-lg font-bold text-emerald-50">
+              {selectedVillage.name}
+            </h2>
+            <p className="text-xs text-emerald-200/70">{selectedVillage.district}</p>
+            <p className="mt-2 font-mono text-[11px] text-emerald-300/80">
+              Cell: {selectedVillage.cell} · {selectedVillage.note}
+            </p>
+          </div>
+
+          {selected && (
+            <motion.div
+              key={selected.id}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="glass-panel rounded-2xl p-5 space-y-3"
+            >
+              <div className="flex items-center justify-between">
+                <span className="font-mono text-xs text-emerald-300">Cluster #{selected.id}</span>
+                {selected.simulated && (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/40 bg-amber-500/15 px-2 py-0.5 font-mono text-[10px] font-semibold text-amber-300">
+                    <FlaskConical className="h-2.5 w-2.5" />
+                    SIMULATED
+                  </span>
+                )}
+              </div>
+              <h3 className="font-display text-lg font-bold text-emerald-50">
+                {formatDiseaseName(selected.disease).full}
+              </h3>
+              <div className="grid grid-cols-2 gap-2.5 text-xs">
+                <div className="rounded-lg border border-emerald-300/15 bg-[#04120D]/80 p-2.5">
+                  <span className="text-emerald-200/60">Farmers</span>
+                  <p className="mt-0.5 flex items-center gap-1 font-semibold text-emerald-50">
+                    <Users className="h-3.5 w-3.5 text-emerald-400" />
+                    {selected.n_farmers} ({selected.n_cases} cases)
+                  </p>
+                </div>
+                <div className="rounded-lg border border-emerald-300/15 bg-[#04120D]/80 p-2.5">
+                  <span className="text-emerald-200/60">Severity</span>
+                  <p className="mt-0.5 font-mono font-semibold text-emerald-50">
+                    {Math.round(selected.avg_severity * 100)}%
+                  </p>
+                </div>
+              </div>
+              <p className="font-mono text-[11px] text-emerald-200/65">
+                Status: {selected.status.toUpperCase()} · Updated {formatRelativeTime(selected.last_case_at)}
+              </p>
+            </motion.div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
