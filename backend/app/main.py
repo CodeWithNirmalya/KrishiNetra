@@ -70,7 +70,7 @@ async def diagnose(image: UploadFile = File(...), crop: str = Form(...), consent
     if not (image.content_type or "").startswith("image/"): raise HTTPException(415, "Upload an image file")
     try: label, conf, sev, heat = ml_adapter.predict(raw, crop)
     except Exception: raise HTTPException(422, "Could not read the image. Please retake the photo.")
-    ver, thr = ml_adapter.model_version(), float(os.getenv("CONF_THRESHOLD", "0.60"))
+    ver, thr = ml_adapter.model_version(), ml_adapter.confidence_threshold()
     if conf < thr:
         return DiagnoseOut(retake=True, crop=crop, confidence=conf, model=ver,
                            message="Not sure about this photo. Please retake: one leaf, close up, good light, plain background.")
