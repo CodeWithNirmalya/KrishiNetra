@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from . import ml_adapter, models
 from .db import Base, engine, get_db
 from .privacy import snap
-from .auth import make_token, check_login
+from .auth import AuthenticationConfigurationError, make_token, check_login
 
 ADVICE = json.load(open(os.path.join(os.path.dirname(__file__), "..", "data", "advice.json")))
 UPLOADS = os.getenv("UPLOAD_DIR", "uploads")
@@ -111,7 +111,11 @@ def delete_my_data(device_id: str, db: Session = Depends(get_db)):
 
 @app.post("/api/v1/officer/login", response_model=TokenOut, tags=["officer"])
 def officer_login(b: LoginIn):
-    if not check_login(b.username, b.password): raise HTTPException(401, "Wrong username or password")
-    return TokenOut(access_token=make_token(b.username))
+    try:
+        if not check_login(b.username, b.password):
+            raise HTTPException(401, "Wrong username or password")
+        return TokenOut(access_token=make_token(b.username))
+    except AuthenticationConfigurationError:
+        raise HTTPException(503, "Officer authentication is not configured")
 
 app.include_router(create_w3_router(), prefix="/api/v1")

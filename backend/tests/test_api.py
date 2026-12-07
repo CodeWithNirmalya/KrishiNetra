@@ -1,13 +1,18 @@
 
 import io
+import jwt
 import os
+from types import SimpleNamespace
 
 os.environ["DATABASE_URL"] = "sqlite:///./test.db"
 
 from PIL import Image
+import pytest
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from app.main import app
 from app import ml_adapter
+from api_w3 import get_services
 
 
 def img():
@@ -16,7 +21,29 @@ def img():
     return b.getvalue()
 
 
+def configure_production_auth(monkeypatch, username="configured-officer"):
+    secret = "test-signing-key-" + ("x" * 32)
+    monkeypatch.setenv("APP_ENV", "production")
+    monkeypatch.setenv("JWT_SECRET", secret)
+    monkeypatch.setenv("OFFICER_USER", username)
+    monkeypatch.setenv("OFFICER_PASS", "test-password")
+    return secret, username
+
+
+def assert_token_rejected(token):
+    from app.auth import require_officer
+
+    with pytest.raises(HTTPException) as exc_info:
+        require_officer("Bearer " + token)
+    assert exc_info.value.status_code == 401
+
+
 def test_flow(monkeypatch):
+    monkeypatch.setenv("APP_ENV", "development")
+    monkeypatch.delenv("JWT_SECRET", raising=False)
+    monkeypatch.delenv("OFFICER_USER", raising=False)
+    monkeypatch.delenv("OFFICER_PASS", raising=False)
+
     # Mock a confident prediction for testing the API flow.
     monkeypatch.setattr(
         ml_adapter, "predict",
@@ -126,14 +153,167 @@ def test_no_exact_gps_stored(monkeypatch):
         db.close()
 
 
-def test_officer_guard():
+def test_officer_guard(monkeypatch):
     from app.auth import require_officer, make_token
     import pytest
     from fastapi import HTTPException
 
+    monkeypatch.setenv("APP_ENV", "development")
+    monkeypatch.delenv("JWT_SECRET", raising=False)
+    monkeypatch.delenv("OFFICER_USER", raising=False)
+    monkeypatch.delenv("OFFICER_PASS", raising=False)
     assert require_officer(
         "Bearer " + make_token("officer")
     ) == "officer"
 
     with pytest.raises(HTTPException):
         require_officer("Bearer bad")
+
+
+def test_missing_production_auth_configuration_fails_safely(monkeypatch):
+    monkeypatch.setenv("APP_ENV", "production")
+    monkeypatch.delenv("JWT_SECRET", raising=False)
+    monkeypatch.delenv("OFFICER_USER", raising=False)
+    monkeypatch.delenv("OFFICER_PASS", raising=False)
+
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/v1/officer/login",
+            json={"username": "officer", "password": "not-a-real-password"},
+        )
+        protected_response = client.get("/api/v1/clusters")
+
+    assert response.status_code == 503
+    assert response.json()["detail"] == "Officer authentication is not configured"
+    assert protected_response.status_code == 503
+
+
+def test_verification_uses_authenticated_officer_not_body_value(monkeypatch):
+    from app.auth import make_token
+
+    monkeypatch.setenv("APP_ENV", "development")
+    monkeypatch.delenv("JWT_SECRET", raising=False)
+    monkeypatch.setenv("OFFICER_USER", "authenticated-officer")
+    monkeypatch.delenv("OFFICER_PASS", raising=False)
+
+    calls = []
+
+    class FakeOutbreak:
+        def verify(self, cluster_id, decision, officer_id):
+            calls.append((cluster_id, decision, officer_id))
+            return {
+                "cluster": SimpleNamespace(id=cluster_id, reviewed_by=officer_id),
+                "notified": 0,
+            }
+
+    monkeypatch.setitem(
+        app.dependency_overrides,
+        get_services,
+        lambda: (FakeOutbreak(), None),
+    )
+    token = make_token("authenticated-officer")
+
+    with TestClient(app) as client:
+        response = client.post(
+            "/api/v1/clusters/7/verify",
+            headers={"Authorization": f"Bearer {token}"},
+            json={"decision": "confirm", "officer_id": "untrusted-body-value"},
+        )
+
+    assert response.status_code == 200
+    assert calls == [(7, "confirm", "authenticated-officer")]
+    assert response.json()["cluster"]["reviewed_by"] == "authenticated-officer"
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("JWT_SECRET", " " * 32),
+        ("OFFICER_USER", " \t "),
+        ("OFFICER_PASS", "\n "),
+    ],
+)
+def test_whitespace_only_production_auth_configuration_is_rejected(
+    monkeypatch, name, value
+):
+    from app.auth import AuthenticationConfigurationError, _auth_settings
+
+    configure_production_auth(monkeypatch)
+    monkeypatch.setenv(name, value)
+
+    with pytest.raises(AuthenticationConfigurationError):
+        _auth_settings()
+
+
+def test_token_without_expiry_is_rejected(monkeypatch):
+    secret, username = configure_production_auth(monkeypatch)
+    token = jwt.encode(
+        {"sub": username, "role": "officer"},
+        secret,
+        algorithm="HS256",
+    )
+
+    assert_token_rejected(token)
+
+
+def test_expired_token_is_rejected(monkeypatch):
+    secret, username = configure_production_auth(monkeypatch)
+    token = jwt.encode(
+        {"sub": username, "role": "officer", "exp": 0},
+        secret,
+        algorithm="HS256",
+    )
+
+    assert_token_rejected(token)
+
+
+def test_token_with_invalid_signature_is_rejected(monkeypatch):
+    _, username = configure_production_auth(monkeypatch)
+    token = jwt.encode(
+        {"sub": username, "role": "officer", "exp": 4102444800},
+        "different-test-signing-key-" + ("y" * 32),
+        algorithm="HS256",
+    )
+
+    assert_token_rejected(token)
+
+
+def test_token_with_different_officer_subject_is_rejected(monkeypatch):
+    secret, _ = configure_production_auth(monkeypatch)
+    token = jwt.encode(
+        {"sub": "different-officer", "role": "officer", "exp": 4102444800},
+        secret,
+        algorithm="HS256",
+    )
+
+    assert_token_rejected(token)
+
+
+def test_valid_configured_officer_token_is_accepted(monkeypatch):
+    from app.auth import require_officer
+
+    secret, username = configure_production_auth(monkeypatch)
+    token = jwt.encode(
+        {"sub": username, "role": "officer", "exp": 4102444800},
+        secret,
+        algorithm="HS256",
+    )
+
+    assert require_officer("Bearer " + token) == username
+
+
+def test_token_with_incorrect_role_is_rejected_by_protected_endpoint(monkeypatch):
+    secret, username = configure_production_auth(monkeypatch)
+    token = jwt.encode(
+        {"sub": username, "role": "farmer", "exp": 4102444800},
+        secret,
+        algorithm="HS256",
+    )
+
+    with TestClient(app) as client:
+        response = client.get(
+            "/api/v1/clusters",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+
+    assert response.status_code == 401
