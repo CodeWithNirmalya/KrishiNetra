@@ -76,7 +76,7 @@ def create_w3_router():
 
         try:
             result = outbreak.verify(
-                cluster_id, body.decision, body.officer_id or officer
+                cluster_id, body.decision, officer
             )
         except LookupError:
             raise HTTPException(404, "cluster not found")
