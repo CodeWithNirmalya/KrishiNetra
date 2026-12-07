@@ -110,7 +110,7 @@ export const OfficerDashboardPage: React.FC = () => {
           `Outbreak #${clusterId} confirmed. ${res.notified} farmer subscription(s) notified inside 5 km.`
         );
       } else {
-        showToast('success', `Cluster #${clusterId} dismissed and archived for model retraining.`);
+        showToast('success', `Cluster #${clusterId} dismissed as a false alarm.`);
       }
     } catch (err) {
       showToast('error', err instanceof Error ? err.message : 'Verification failed');
@@ -161,14 +161,14 @@ export const OfficerDashboardPage: React.FC = () => {
     {
       label: 'Dismissed · False-Alarm',
       value: `${counts.dismissed} (${counts.falseAlarmRate}%)`,
-      sub: 'Archived for ML retraining',
+      sub: 'Dismissed as false alarms',
       icon: XCircle,
       accent: 'text-slate-300 border-slate-400/25 bg-slate-500/10',
     },
     {
-      label: 'Farmers Notified',
+      label: 'Notified (This Session)',
       value: notifiedTotal,
-      sub: isDemo ? 'Simulated push dispatches' : 'Verified Web Push alerts',
+      sub: isDemo ? 'Simulated alerts sent this session' : 'Alerts sent this session',
       icon: BellRing,
       accent: 'text-emerald-300 border-emerald-400/30 bg-emerald-500/10',
     },

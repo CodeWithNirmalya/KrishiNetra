@@ -27,13 +27,15 @@ export const AlertsRiskPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const riskSupported = crop !== 'Paddy';
+
   useEffect(() => {
     let active = true;
     setLoading(true);
     setError(null);
     Promise.all([
       fetchAlerts(isDemo, selectedVillage.cell),
-      fetchRisk(isDemo, crop, selectedVillage.cell),
+      riskSupported ? fetchRisk(isDemo, crop, selectedVillage.cell) : Promise.resolve(null),
     ])
       .then(([alertsData, riskData]) => {
         if (!active) return;
@@ -151,7 +153,7 @@ export const AlertsRiskPage: React.FC = () => {
                   {crop} Preventive Risk
                 </h2>
               </div>
-              {risk && (
+              {riskSupported && risk && (
                 <span
                   className={`rounded-full border px-3 py-1 text-xs font-semibold ${riskBadgeStyle}`}
                 >
@@ -160,7 +162,16 @@ export const AlertsRiskPage: React.FC = () => {
               )}
             </div>
 
-            {loading || !risk ? (
+            {!riskSupported ? (
+              <div className="rounded-xl border border-[#1E3A2F] bg-[#04120D]/70 p-5 text-center space-y-1.5">
+                <p className="font-display text-sm font-semibold text-emerald-100">
+                  Risk data unavailable
+                </p>
+                <p className="text-xs text-emerald-200/65">
+                  Weather-based risk calculation for Paddy is not supported by the backend yet.
+                </p>
+              </div>
+            ) : loading || !risk ? (
               <p className="text-sm text-emerald-200/60">Checking forecast and nearby outbreaks...</p>
             ) : (
               <>
