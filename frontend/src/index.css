@@ -1,0 +1,105 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    font-family: 'Inter', system-ui, sans-serif;
+    background-color: #04120d;
+    color: #d5e7dd;
+  }
+
+  /* Custom sleek botanical scrollbar */
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-track {
+    background: #04120d;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: rgba(134, 239, 172, 0.18);
+    border-radius: 9999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgba(52, 211, 153, 0.38);
+  }
+}
+
+@layer utilities {
+  .glass-panel {
+    background: #0a1c15;
+    border: 1px solid #1e3a2f;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  }
+  .glass-panel-hover {
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  }
+  .glass-panel-hover:hover {
+    border-color: rgba(52, 211, 153, 0.45);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  }
+}
+
+/* Dark Leaflet map styling for Agri-Intelligence Command Center */
+.leaflet-container {
+  background: #04120d !important;
+  font-family: 'Inter', system-ui, sans-serif !important;
+}
+.leaflet-tile-pane {
+  filter: invert(92%) hue-rotate(155deg) brightness(86%) contrast(94%) saturate(75%);
+}
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip {
+  background: rgba(7, 26, 19, 0.94) !important;
+  color: #d5e7dd !important;
+  border: 1px solid rgba(134, 239, 172, 0.25) !important;
+  backdrop-filter: blur(12px);
+  border-radius: 12px !important;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5) !important;
+}
+.leaflet-popup-close-button {
+  color: #86efac !important;
+}
+
+@keyframes contour-drift {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-1.5%, -1%, 0) scale(1.03);
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.animate-contour-drift {
+  animation: contour-drift 28s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-contour-drift {
+    animation: none;
+  }
+}
+
+/* Pulsing radar marker for outbreak clusters */
+@keyframes radar-pulse {
+  0% {
+    transform: scale(0.8);
+    opacity: 0.85;
+  }
+  70% {
+    transform: scale(2.2);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(2.2);
+    opacity: 0;
+  }
+}
+.cluster-pulse-ring {
+  animation: radar-pulse 2.2s cubic-bezier(0.24, 0, 0.38, 1) infinite;
+}

@@ -9,3 +9,7 @@ venv/
 !.env.example
 .vscode/
 backend/uploads/*
+node_modules/
+dist/
+.vite/
+*.local
