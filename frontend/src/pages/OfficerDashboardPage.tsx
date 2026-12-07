@@ -32,6 +32,7 @@ export const OfficerDashboardPage: React.FC = () => {
   const [search, setSearch] = useState('');
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [runningCluster, setRunningCluster] = useState(false);
   const [verifyingId, setVerifyingId] = useState<number | null>(null);
   const [notifiedTotal, setNotifiedTotal] = useState<number>(() =>
@@ -46,6 +47,7 @@ export const OfficerDashboardPage: React.FC = () => {
 
   const loadClusters = useCallback(async () => {
     setLoading(true);
+    setError(null);
     try {
       const data = await fetchClusters(isDemo, token);
       setClusters(data);
@@ -61,7 +63,13 @@ export const OfficerDashboardPage: React.FC = () => {
         showToast('error', 'Session expired. Please sign in again.');
         logout();
       } else {
-        showToast('error', err instanceof Error ? err.message : 'Failed to load clusters');
+        const msg = err instanceof Error ? err.message : 'Failed to load clusters';
+        const friendly =
+          msg.includes('Failed to fetch') || msg.includes('500') || msg.includes('502')
+            ? 'Cannot reach the backend server. Start the backend on port 8000 or switch to Demo mode.'
+            : msg;
+        setError(friendly);
+        setClusters([]);
       }
     } finally {
       setLoading(false);
@@ -175,7 +183,7 @@ export const OfficerDashboardPage: React.FC = () => {
             initial={{ opacity: 0, y: -16 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -16 }}
-            className={`fixed right-5 top-20 z-50 flex items-center gap-2.5 rounded-xl border px-4 py-3 text-xs font-medium shadow-2xl backdrop-blur-xl ${
+            className={`fixed right-5 top-28 z-[60] flex items-center gap-2.5 rounded-xl border px-4 py-3 text-xs font-medium shadow-2xl ${
               toast.type === 'success'
                 ? 'border-emerald-400/40 bg-[#071A13]/95 text-emerald-100'
                 : 'border-rose-400/40 bg-rose-950/95 text-rose-100'
@@ -191,6 +199,28 @@ export const OfficerDashboardPage: React.FC = () => {
         )}
       </AnimatePresence>
 
+      {error ? (
+        <div className="glass-panel rounded-2xl border border-rose-400/40 bg-rose-950/40 p-6 flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <AlertTriangle className="h-5 w-5 text-rose-400 shrink-0 mt-0.5" />
+            <div>
+              <h2 className="font-display text-base font-semibold text-rose-100">
+                Backend connection error
+              </h2>
+              <p className="mt-1 text-sm text-rose-200/85">{error}</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={loadClusters}
+            className="flex items-center gap-2 rounded-lg border border-rose-400/40 bg-rose-500/15 px-4 py-2 text-xs font-medium text-rose-100 transition hover:bg-rose-500/25"
+          >
+            <RefreshCw className="h-3.5 w-3.5" />
+            <span>Retry</span>
+          </button>
+        </div>
+      ) : (
+        <>
       {/* Top KPI Strip */}
       <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {kpiCards.map((kpi, idx) => {
@@ -507,6 +537,8 @@ export const OfficerDashboardPage: React.FC = () => {
           </div>
         </div>
       </section>
+        </>
+      )}
     </div>
   );
 };
