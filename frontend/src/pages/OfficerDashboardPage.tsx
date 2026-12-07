@@ -17,7 +17,6 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { fetchClusters, runClustering, verifyCluster } from '../api/client';
-import { mockStore } from '../api/mockData';
 import { Cluster, ClusterStatus } from '../api/types';
 import { formatDiseaseName, formatRelativeTime } from '../utils/format';
 import { ClusterMap } from '../components/map/ClusterMap';
@@ -35,9 +34,7 @@ export const OfficerDashboardPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [runningCluster, setRunningCluster] = useState(false);
   const [verifyingId, setVerifyingId] = useState<number | null>(null);
-  const [notifiedTotal, setNotifiedTotal] = useState<number>(() =>
-    isDemo ? mockStore.getTotalNotified() : 0
-  );
+  const [notificationsSentThisSession, setNotificationsSentThisSession] = useState(0);
   const [toast, setToast] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
   const showToast = (type: 'success' | 'error', message: string) => {
@@ -51,7 +48,6 @@ export const OfficerDashboardPage: React.FC = () => {
     try {
       const data = await fetchClusters(isDemo, token);
       setClusters(data);
-      if (isDemo) setNotifiedTotal(mockStore.getTotalNotified());
       setSelectedId((prev) => {
         if (prev && data.some((c) => c.id === prev)) return prev;
         const firstPending = data.find((c) => c.status === 'pending');
@@ -100,14 +96,14 @@ export const OfficerDashboardPage: React.FC = () => {
     setVerifyingId(clusterId);
     try {
       const res = await verifyCluster(isDemo, token, clusterId, decision, officerName || undefined);
-      if (!isDemo && decision === 'confirm') {
-        setNotifiedTotal((prev) => prev + res.notified);
+      if (!isDemo && decision === 'confirm' && res.notified > 0) {
+        setNotificationsSentThisSession((prev) => prev + res.notified);
       }
       await loadClusters();
       if (decision === 'confirm') {
-        showToast(
-          'success',
-          `Outbreak #${clusterId} confirmed. ${res.notified} farmer subscription(s) notified inside 5 km.`
+        showToast('success', isDemo
+          ? `Demo: Outbreak #${clusterId} confirmed. No real notifications were sent.`
+          : `Outbreak #${clusterId} confirmed. ${res.notified} farmer subscription(s) notified inside 5 km.`
         );
       } else {
         showToast('success', `Cluster #${clusterId} dismissed as a false alarm.`);
@@ -166,9 +162,11 @@ export const OfficerDashboardPage: React.FC = () => {
       accent: 'text-slate-300 border-slate-400/25 bg-slate-500/10',
     },
     {
-      label: 'Notified (This Session)',
-      value: notifiedTotal,
-      sub: isDemo ? 'Simulated alerts sent this session' : 'Alerts sent this session',
+      label: 'Notifications Sent This Dashboard Session',
+      value: notificationsSentThisSession,
+      sub: isDemo
+        ? 'Demo mode: no real notifications are sent'
+        : 'Successful push sends from confirmations during this visit',
       icon: BellRing,
       accent: 'text-emerald-300 border-emerald-400/30 bg-emerald-500/10',
     },

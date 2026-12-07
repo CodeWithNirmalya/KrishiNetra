@@ -1,5 +1,6 @@
 import json, unittest
 from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
 
 from outbreak.clustering import find_clusters
 from outbreak.grid import cell_to_latlon, haversine_km, latlon_to_cell
@@ -65,14 +66,19 @@ class Lifecycle(unittest.TestCase):
     def setUp(self):
         self.sent = []
         def sender(subscription_info, data, **kw):
-            if subscription_info["endpoint"] == "dead":
-                raise type("Gone", (Exception,), {"response": type("R", (), {"status_code": 410})()})()
+            status_by_endpoint = {"dead-410": 410, "dead-404": 404, "failed": 500}
+            status = status_by_endpoint.get(subscription_info["endpoint"])
+            if status is not None:
+                error = Exception()
+                error.response = SimpleNamespace(status_code=status)
+                raise error
             self.sent.append((subscription_info["endpoint"], json.loads(data)))
         self.repo, self.svc = make(sender)
         far = latlon_to_cell(BASE[0] + 25 / 111, BASE[1])
         near = latlon_to_cell(*BASE)
         self.repo.subs = [PushSub("A", near, "ep-A", "k", "a"), PushSub("B", near, "ep-B", "k", "a"),
-                          PushSub("C", far, "ep-C", "k", "a"), PushSub("D", near, "dead", "k", "a")]
+                          PushSub("C", far, "ep-C", "k", "a"), PushSub("D", near, "dead-410", "k", "a"),
+                          PushSub("E", near, "dead-404", "k", "a"), PushSub("F", near, "failed", "k", "a")]
 
     def test_run_creates_pending_and_is_idempotent(self):
         r1 = self.svc.run_clustering()
@@ -87,10 +93,14 @@ class Lifecycle(unittest.TestCase):
         cid = self.svc.list_clusters(PENDING)[0].id
         res = self.svc.verify(cid, "confirm", "officer1")
         self.assertEqual(res["cluster"].status, CONFIRMED)
+        self.assertEqual(res["notified"], 2)
         self.assertEqual(sorted(e for e, _ in self.sent), ["ep-A", "ep-B"])   # C (far) gets nothing
         self.assertTrue(self.sent[0][1]["simulated"])
         self.assertIn("[SIMULATED]", self.sent[0][1]["body"])
-        self.assertNotIn("dead", [s.endpoint for s in self.repo.subs])
+        endpoints = [s.endpoint for s in self.repo.subs]
+        self.assertNotIn("dead-410", endpoints)
+        self.assertNotIn("dead-404", endpoints)
+        self.assertIn("failed", endpoints)
         self.assertEqual(len(self.repo.alerts), 1)
 
     def test_dismiss_sends_nothing_and_is_not_recreated(self):

@@ -120,7 +120,6 @@ const INITIAL_DEMO_CLUSTERS: Cluster[] = [
 
 class MockOutbreakStore {
   private clusters: Cluster[] = structuredClone(INITIAL_DEMO_CLUSTERS);
-  private notifiedCount = 18;
   private nextId = 105;
 
   listClusters(status?: string): Cluster[] {
@@ -131,10 +130,6 @@ class MockOutbreakStore {
     return [...list].sort(
       (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
     );
-  }
-
-  getTotalNotified(): number {
-    return this.notifiedCount;
   }
 
   runClustering(): ClusterRunResult {
@@ -189,9 +184,7 @@ class MockOutbreakStore {
       reviewed_at: new Date().toISOString(),
     };
     this.clusters[idx] = updated;
-    const notified = decision === 'confirm' ? Math.max(2, current.n_farmers * 4) : 0;
-    this.notifiedCount += notified;
-    return { cluster: updated, notified };
+    return { cluster: updated, notified: 0 };
   }
 
   getAlerts(cell: string): AlertItem[] {
@@ -269,7 +262,6 @@ class MockOutbreakStore {
 
   resetDemo() {
     this.clusters = structuredClone(INITIAL_DEMO_CLUSTERS);
-    this.notifiedCount = 18;
     this.nextId = 105;
   }
 }
