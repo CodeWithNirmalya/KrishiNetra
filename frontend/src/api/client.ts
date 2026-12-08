@@ -1,7 +1,17 @@
-import { AlertItem, Cluster, ClusterRunResult, RiskResponse, VerifyResult } from './types';
+import {
+  AlertItem,
+  Cluster,
+  ClusterRunResult,
+  DeviceRegistration,
+  DiagnosisHistory,
+  DiagnosisResult,
+  RiskResponse,
+  VerifyResult,
+} from './types';
 import { mockStore } from './mockData';
 
-const API_BASE = '/api/v1';
+const configuredApiBase = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.trim();
+const API_BASE = (configuredApiBase || '/api/v1').replace(/\/$/, '');
 
 async function request<T>(path: string, options: RequestInit = {}, token?: string | null): Promise<T> {
   const headers: Record<string, string> = {
@@ -96,4 +106,54 @@ export async function fetchRisk(isDemo: boolean, crop: string, cell: string): Pr
   return request<RiskResponse>(
     `/risk?crop=${encodeURIComponent(crop)}&cell=${encodeURIComponent(cell)}`
   );
+}
+
+export async function registerDevice(village?: string, lat?: number, lon?: number): Promise<DeviceRegistration> {
+  return request<DeviceRegistration>('/devices', {
+    method: 'POST',
+    body: JSON.stringify({
+      village: village || undefined,
+      lat,
+      lon,
+    }),
+  });
+}
+
+export async function diagnoseImage(params: {
+  image: File;
+  crop: string;
+  consent: boolean;
+  deviceId?: string;
+  lat?: number;
+  lon?: number;
+}): Promise<DiagnosisResult> {
+  const form = new FormData();
+  form.append('image', params.image);
+  form.append('crop', params.crop);
+  form.append('consent', String(params.consent));
+  if (params.deviceId) form.append('device_id', params.deviceId);
+  if (params.lat !== undefined) form.append('lat', String(params.lat));
+  if (params.lon !== undefined) form.append('lon', String(params.lon));
+
+  const res = await fetch(`${API_BASE}/diagnose`, {
+    method: 'POST',
+    body: form,
+  });
+  if (!res.ok) {
+    let detail = `Request failed (${res.status})`;
+    try {
+      const data = await res.json();
+      if (data?.detail) detail = typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail);
+    } catch {
+      // ignore JSON parse errors
+    }
+    const err = new Error(detail) as Error & { status?: number };
+    err.status = res.status;
+    throw err;
+  }
+  return res.json();
+}
+
+export async function fetchDiagnosisHistory(deviceId: string): Promise<DiagnosisHistory[]> {
+  return request<DiagnosisHistory[]>(`/devices/${encodeURIComponent(deviceId)}/diagnoses?limit=20`);
 }

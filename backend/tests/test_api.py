@@ -100,6 +100,12 @@ def test_flow(monkeypatch):
             data={"crop": "Tomato"}
         ).status_code == 415
 
+        history = c.get(
+            f"/api/v1/devices/{d['device_id']}/diagnoses"
+        ).json()
+        assert isinstance(history, list)
+        assert history and history[0]["crop"] == "Tomato"
+
         assert c.delete(
             f"/api/v1/devices/{d['device_id']}/data"
         ).json()["deleted"]

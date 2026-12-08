@@ -6,9 +6,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from . import ml_adapter, models
-from .db import Base, engine, get_db
+from .db import Base, engine, ensure_w3_schema, get_db
 from .privacy import snap
 from .auth import AuthenticationConfigurationError, make_token, check_login
+from outbreak.sqlalchemy_repo import SQLAlchemyRepository
+from outbreak.service import OutbreakService
 
 ADVICE = json.load(open(os.path.join(os.path.dirname(__file__), "..", "data", "advice.json")))
 UPLOADS = os.getenv("UPLOAD_DIR", "uploads")
@@ -19,7 +21,9 @@ app = FastAPI(title="KrishiNetra API", version="1.0.0", description="W2 - API an
 app.add_middleware(CORSMiddleware, allow_origins=os.getenv("CORS_ORIGINS", "*").split(","), allow_methods=["*"], allow_headers=["*"])
 
 @app.on_event("startup")
-def _init(): Base.metadata.create_all(engine)
+def _init():
+    Base.metadata.create_all(engine)
+    ensure_w3_schema()
 
 class DiagnoseOut(BaseModel):
     retake: bool
@@ -50,6 +54,16 @@ class LoginIn(BaseModel):
     username: str; password: str
 class TokenOut(BaseModel):
     access_token: str; token_type: str = "bearer"
+
+class DiagnosisHistoryOut(BaseModel):
+    id: int
+    crop: str
+    disease: str
+    confidence: float
+    severity: float | None = None
+    consent: bool
+    simulated: bool
+    created_at: datetime
 
 @app.get("/health")
 def health(): return {"status": "ok", "model": ml_adapter.model_version(), "time": datetime.utcnow().isoformat()}
@@ -86,6 +100,7 @@ async def diagnose(image: UploadFile = File(...), crop: str = Form(...), consent
             db.add(models.Detection(device_id=device_id, crop=crop, disease=label, confidence=conf, severity=sev, cell=cell,
                                     cell_lat=clat, cell_lon=clon, consent=True, photo_path=photo, simulated=simulated))
             db.commit(); stored = True
+            OutbreakService(SQLAlchemyRepository(db)).run_clustering()
     return DiagnoseOut(retake=False, crop=crop, disease=label, disease_name=info["name"], confidence=conf, severity_pct=sev,
                        heatmap_b64=heat, advice=info["advice"], model=ver, stored=stored)
 
@@ -108,6 +123,31 @@ def delete_my_data(device_id: str, db: Session = Depends(get_db)):
     dev = db.get(models.Device, device_id)
     if dev: db.delete(dev)
     db.commit(); return {"deleted": True}
+
+@app.get("/api/v1/devices/{device_id}/diagnoses", response_model=list[DiagnosisHistoryOut], tags=["devices"])
+def device_diagnoses(device_id: str, limit: int = 20, db: Session = Depends(get_db)):
+    if limit < 1 or limit > 100:
+        raise HTTPException(422, "limit must be between 1 and 100")
+    if not db.get(models.Device, device_id):
+        raise HTTPException(404, "device not found")
+    rows = (db.query(models.Detection)
+            .filter_by(device_id=device_id)
+            .order_by(models.Detection.created_at.desc())
+            .limit(limit)
+            .all())
+    return [
+        DiagnosisHistoryOut(
+            id=row.id,
+            crop=row.crop,
+            disease=row.disease,
+            confidence=row.confidence,
+            severity=row.severity,
+            consent=row.consent,
+            simulated=row.simulated,
+            created_at=row.created_at,
+        )
+        for row in rows
+    ]
 
 @app.post("/api/v1/officer/login", response_model=TokenOut, tags=["officer"])
 def officer_login(b: LoginIn):

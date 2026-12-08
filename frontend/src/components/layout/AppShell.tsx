@@ -31,9 +31,9 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
   const { scrollYProgress } = useScroll();
 
   const navItems = [
-    { to: '/dashboard', label: 'Officer Dashboard', icon: ShieldCheck },
-    { to: '/map', label: 'Outbreak Map', icon: MapIcon },
-    { to: '/alerts-risk', label: 'Alerts & Risk', icon: BellRing },
+    { to: '/officer/dashboard', label: 'Officer Dashboard', icon: ShieldCheck },
+    { to: '/officer/map', label: 'Outbreak Map', icon: MapIcon },
+    { to: '/officer/alerts-risk', label: 'Alerts & Risk', icon: BellRing },
   ];
 
   return (
