@@ -1,0 +1,15 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+*.db
+*.sqlite3
+.env
+!.env.example
+.vscode/
+backend/uploads/*
+node_modules/
+dist/
+.vite/
+*.local
