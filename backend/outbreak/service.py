@@ -9,7 +9,7 @@ from . import config
 from .clustering import find_clusters
 from .grid import cell_to_latlon, haversine_km
 from .models import CONFIRMED, DISMISSED, PENDING, Alert, Cluster, aware
-from .push import send_push
+from .push import PushSendResult, send_push
 from .repository import Repository
 
 log = logging.getLogger(__name__)
@@ -96,9 +96,10 @@ class OutbreakService:
             lat, lon = cell_to_latlon(sub.cell)
             if haversine_km(c.lat, c.lon, lat, lon) > self.alert_radius_km:
                 continue                                   # outside the radius: no alert
-            if send_push(sub, payload, self.push_sender):
+            result = send_push(sub, payload, self.push_sender)
+            if result is PushSendResult.SENT:
                 sent += 1
-            else:
+            elif result is PushSendResult.EXPIRED:
                 self.repo.delete_subscription(sub.endpoint)
         return sent
 
