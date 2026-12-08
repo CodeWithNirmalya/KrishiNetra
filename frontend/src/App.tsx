@@ -1,11 +1,26 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { AppShell } from './components/layout/AppShell';
-import { OfficerLoginPage } from './pages/OfficerLoginPage';
-import { OfficerDashboardPage } from './pages/OfficerDashboardPage';
-import { OutbreakMapPage } from './pages/OutbreakMapPage';
-import { AlertsRiskPage } from './pages/AlertsRiskPage';
+
+const OfficerLoginPage = lazy(() =>
+  import('./pages/OfficerLoginPage').then((module) => ({ default: module.OfficerLoginPage }))
+);
+const OfficerDashboardPage = lazy(() =>
+  import('./pages/OfficerDashboardPage').then((module) => ({ default: module.OfficerDashboardPage }))
+);
+const OutbreakMapPage = lazy(() =>
+  import('./pages/OutbreakMapPage').then((module) => ({ default: module.OutbreakMapPage }))
+);
+const AlertsRiskPage = lazy(() =>
+  import('./pages/AlertsRiskPage').then((module) => ({ default: module.AlertsRiskPage }))
+);
+
+const PageLoading: React.FC = () => (
+  <div className="flex min-h-48 items-center justify-center text-sm text-emerald-200/70" role="status">
+    Loading page...
+  </div>
+);
 
 class ErrorBoundary extends React.Component<
   { children: React.ReactNode },
@@ -39,17 +54,23 @@ const AppRoutes: React.FC = () => {
   const { isAuthenticated } = useAuth();
 
   if (!isAuthenticated) {
-    return <OfficerLoginPage />;
+    return (
+      <Suspense fallback={<PageLoading />}>
+        <OfficerLoginPage />
+      </Suspense>
+    );
   }
 
   return (
     <AppShell>
-      <Routes>
-        <Route path="/dashboard" element={<OfficerDashboardPage />} />
-        <Route path="/map" element={<OutbreakMapPage />} />
-        <Route path="/alerts-risk" element={<AlertsRiskPage />} />
-        <Route path="*" element={<Navigate to="/dashboard" replace />} />
-      </Routes>
+      <Suspense fallback={<PageLoading />}>
+        <Routes>
+          <Route path="/dashboard" element={<OfficerDashboardPage />} />
+          <Route path="/map" element={<OutbreakMapPage />} />
+          <Route path="/alerts-risk" element={<AlertsRiskPage />} />
+          <Route path="*" element={<Navigate to="/dashboard" replace />} />
+        </Routes>
+      </Suspense>
     </AppShell>
   );
 };
