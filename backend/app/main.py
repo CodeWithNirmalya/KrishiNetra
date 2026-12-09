@@ -61,6 +61,40 @@ def register_device(b: DeviceIn, db: Session = Depends(get_db)):
     db.add(d); db.commit()
     return DeviceOut(device_id=d.id, cell=cell)
 
+@app.get("/api/v1/devices/{device_id}/diagnoses", tags=["devices"])
+def get_device_diagnoses(
+    device_id: str,
+    limit: int = 20,
+    db: Session = Depends(get_db)
+):
+    if not 1 <= limit <= 100:
+        raise HTTPException(422, "Limit must be between 1 and 100")
+
+    if not db.get(models.Device, device_id):
+        raise HTTPException(404, "Device not found")
+
+    detections = (
+        db.query(models.Detection)
+        .filter_by(device_id=device_id, consent=True)
+        .order_by(models.Detection.created_at.desc())
+        .limit(limit)
+        .all()
+    )
+
+    return [
+        {
+            "id": d.id,
+            "crop": d.crop,
+            "disease": d.disease,
+            "confidence": d.confidence,
+            "severity": d.severity,
+            "consent": d.consent,
+            "simulated": d.simulated,
+            "created_at": d.created_at.isoformat(),
+        }
+        for d in detections
+    ]
+
 @app.post("/api/v1/diagnose", response_model=DiagnoseOut, tags=["diagnose"])
 async def diagnose(image: UploadFile = File(...), crop: str = Form(...), consent: bool = Form(False),
                    device_id: str | None = Form(None), lat: float | None = Form(None), lon: float | None = Form(None),

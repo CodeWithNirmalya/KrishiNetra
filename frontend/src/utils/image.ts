@@ -3,6 +3,16 @@ export interface ResizeOptions {
   quality: number
 }
 
+export const MAX_SOURCE_IMAGE_BYTES = 12 * 1024 * 1024
+export const MAX_UPLOAD_IMAGE_BYTES = 8 * 1024 * 1024
+const SUPPORTED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp']
+
+export function validateImageFile(file: Pick<File, 'type' | 'size'>): 'type' | 'size' | null {
+  if (!SUPPORTED_IMAGE_TYPES.includes(file.type)) return 'type'
+  if (file.size > MAX_SOURCE_IMAGE_BYTES) return 'size'
+  return null
+}
+
 export async function resizeImage(file: File, options: ResizeOptions): Promise<Blob> {
   if (typeof createImageBitmap === 'function') {
     const bitmap = await createImageBitmap(file)

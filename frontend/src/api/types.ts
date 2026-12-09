@@ -60,6 +60,37 @@ export interface VerifyResult {
   notified: number;
 }
 
+export interface DeviceRegistration {
+  device_id: string;
+  cell: string | null;
+}
+
+export interface DiagnosisResult {
+  retake: boolean;
+  message: string | null;
+  crop: string;
+  disease: string | null;
+  disease_name: string | null;
+  confidence: number;
+  severity_pct: number | null;
+  heatmap_b64: string | null;
+  advice: string[];
+  disclaimer: string;
+  model: string;
+  stored: boolean;
+}
+
+export interface DiagnosisHistory {
+  id: number;
+  crop: string;
+  disease: string;
+  confidence: number;
+  severity: number | null;
+  consent: boolean;
+  simulated: boolean;
+  created_at: string;
+}
+
 export interface VillagePreset {
   id: string;
   name: string;

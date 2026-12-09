@@ -1,4 +1,13 @@
-.app-shell { min-height: 100vh; }
+.farmer-pwa {
+  min-height: 100vh;
+  color: #173126;
+  background: #f3f7f1;
+}
+.farmer-pwa.auth-shell {
+  background: linear-gradient(145deg, #edf6ee, #dceadf);
+}
+
+@scope (.farmer-pwa) {
 .topbar {
   height: 64px;
   display: flex;
@@ -87,7 +96,7 @@ select { width: 100%; min-height: 48px; border: 1px solid #9cad9f; border-radius
 .bottom-nav button { border: 0; background: transparent; color: #526258; display: grid; justify-items: center; gap: 2px; font-size: 12px; font-weight: 800; }
 .bottom-nav button span { font-size: 18px; }
 .bottom-nav button.active { color: #287a48; }
-.app-shell main { padding-bottom: 100px; }
+main { padding-bottom: 100px; }
 .empty-card, .profile-card, .history-card, .notification-card, .device-card { background: white; border: 1px solid #dce7dc; border-radius: 16px; padding: 18px; }
 .history-list, .notification-list { display: grid; gap: 10px; margin-top: 16px; }
 .history-card { display: flex; justify-content: space-between; align-items: center; }
@@ -100,10 +109,16 @@ select { width: 100%; min-height: 48px; border: 1px solid #9cad9f; border-radius
 .profile-card { display: grid; gap: 14px; }
 .profile-card input { width: 100%; min-height: 48px; border: 1px solid #9cad9f; border-radius: 10px; padding: 8px 12px; }
 .profile-card .logout { justify-self: start; }
+.officer-link { border-radius: 10px; padding: 10px 12px; color: #287a48; font-weight: 800; }
+.location-controls { display: grid; gap: 6px; margin: 10px 0; }
+.location-controls p, .demo-note { color: #526258; font-size: 13px; }
+.advice-card ul { margin: 0; padding-left: 20px; }
+.advice-card li { margin: 6px 0; }
 @media (max-width: 520px) {
   .topbar { padding: 0 12px; }
   main { padding: 16px 12px 32px; }
   .hero-card { min-height: 280px; border-radius: 18px; }
   .preview-actions, .result-actions { flex-direction: column; }
   .preview-actions button, .result-actions button { width: 100%; }
+}
 }
