@@ -1,0 +1,138 @@
+import i18n from 'i18next'
+import { initReactI18next } from 'react-i18next'
+
+const resources = {
+  en: {
+    translation: {
+      nav: {
+        home: 'KrishiNetra home',
+        backHome: 'Back to home',
+        main: 'Farmer navigation',
+        homeLabel: 'Home',
+        scan: 'Scan',
+        history: 'History',
+        alerts: 'Alerts',
+        profile: 'Profile',
+      },
+      auth: {
+        mode: 'Account action',
+        login: 'Log in',
+        register: 'Register',
+        loginTitle: 'Welcome back',
+        registerTitle: 'Create farmer profile',
+        create: 'Create local profile',
+        localDemo: 'Demo only: profile information is stored on this device and is not sent to a server.',
+      },
+      home: {
+        eyebrow: 'Farmer PWA',
+        title: 'Check a crop leaf',
+        description: 'Take a clear photo of a leaf and send it for a possible disease diagnosis.',
+        scan: 'Scan a leaf',
+        welcome: 'Hello, {{name}}',
+      },
+      privacy: {
+        title: 'Optional location sharing',
+        description: 'Only an approximate 1 km grid cell is used. No exact GPS location, name, or phone number is collected.',
+        consent: 'Share a coarse location grid for this diagnosis',
+        village: 'Demo village',
+        villages: {
+          a: 'Demo Village A',
+          b: 'Demo Village B',
+          c: 'Demo Village C',
+        },
+      },
+      capture: {
+        title: 'Choose a leaf photo',
+        instructions: 'Use daylight and keep the affected leaf in focus.',
+        crop: 'Crop',
+        crops: {
+          tomato: 'Tomato',
+          maize: 'Maize',
+          rice: 'Rice',
+          cotton: 'Cotton',
+          other: 'Other / unknown',
+        },
+        choose: 'Take or choose photo',
+        cameraHint: 'Camera or photo library',
+        replace: 'Replace photo',
+        remove: 'Remove',
+        previewAlt: 'Preview of the selected leaf',
+        submit: 'Get diagnosis',
+        retry: 'Retry diagnosis',
+        analyzing: 'Sending photo...',
+        processing: 'Preparing photo...',
+        errors: {
+          type: 'Choose a JPEG, PNG, or WebP image.',
+          size: 'Choose an image smaller than 12 MB.',
+          processing: 'The photo could not be prepared. Try another image.',
+        },
+      },
+      result: {
+        title: 'Diagnosis result',
+        disease: 'Possible disease',
+        confidence: 'Confidence',
+        confidenceNote: 'Confidence is not a guarantee.',
+        severity: 'Severity',
+        advice: 'Advice',
+        heatmapAlt: 'Grad-CAM heatmap highlighting areas used by the diagnosis',
+        heatmapFallback: 'Heatmap explanation',
+        advisory: 'This result is advisory. Confirm serious or uncertain cases with a local agriculture or extension officer.',
+        retakeTitle: 'Retake needed',
+        retakeDescription: 'The result is too uncertain. Use more daylight and a clear, close-up photo of the leaf.',
+        retake: 'Retake photo',
+        scanAnother: 'Scan another leaf',
+      },
+      errors: { network: 'Could not connect to the diagnosis service. Check your connection and retry.' },
+      pwa: {
+        install: 'Install KrishiNetra',
+        installHelp: 'If installation is unavailable, use the browser menu and choose "Install app" or "Add to Home screen".',
+        update: 'A new app version is ready.',
+        refresh: 'Refresh',
+      },
+      dashboard: { scan: 'Scan a leaf', history: 'Diagnosis history', alerts: 'Notifications' },
+      offline: {
+        online: 'Online',
+        offline: 'Offline',
+        banner: 'You are offline. Saved app screens are available, but diagnosis requires a connection.',
+        diagnosis: 'Diagnosis is unavailable offline. Connect to the internet and retry.',
+      },
+      history: {
+        title: 'Diagnosis history',
+        empty: 'No diagnoses have been saved on this device.',
+        start: 'Start a diagnosis',
+        crop: 'Crop',
+        uncertain: 'Retake needed',
+      },
+      notifications: {
+        title: 'Notifications and alerts',
+        markRead: 'Mark all as read',
+        advisoryTitle: 'Diagnosis advisory',
+        advisoryBody: 'Keep this app advisory-focused and confirm uncertain results with a local agriculture officer.',
+        weatherTitle: 'Village alert',
+        weatherBody: 'No live alert is available. This is a clearly labelled demo notification.',
+        demo: 'Demo notification',
+      },
+      profile: {
+        title: 'Farmer profile',
+        name: 'Display name',
+        village: 'Village',
+        crop: 'Primary crop',
+        save: 'Save profile',
+        logout: 'Log out',
+        deviceTitle: 'Device registration',
+        deviceRegistered: 'This demo device is registered locally.',
+        deviceNotRegistered: 'Device registration is not complete.',
+        registerDevice: 'Register this demo device',
+      },
+    },
+  },
+}
+
+void i18n.use(initReactI18next).init({
+  resources,
+  lng: 'en',
+  fallbackLng: 'en',
+  interpolation: { escapeValue: false },
+})
+
+export default i18n
