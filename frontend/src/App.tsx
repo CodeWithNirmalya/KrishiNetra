@@ -15,6 +15,9 @@ const OutbreakMapPage = lazy(() =>
 const AlertsRiskPage = lazy(() =>
   import('./pages/AlertsRiskPage').then((module) => ({ default: module.AlertsRiskPage }))
 );
+const FarmerPwaPage = lazy(() =>
+  import('./pages/FarmerPwaPage').then((module) => ({ default: module.default }))
+);
 
 const PageLoading: React.FC = () => (
   <div className="flex min-h-48 items-center justify-center text-sm text-emerald-200/70" role="status">
@@ -53,25 +56,31 @@ class ErrorBoundary extends React.Component<
 const AppRoutes: React.FC = () => {
   const { isAuthenticated } = useAuth();
 
-  if (!isAuthenticated) {
-    return (
-      <Suspense fallback={<PageLoading />}>
-        <OfficerLoginPage />
-      </Suspense>
-    );
-  }
-
   return (
-    <AppShell>
-      <Suspense fallback={<PageLoading />}>
-        <Routes>
-          <Route path="/dashboard" element={<OfficerDashboardPage />} />
-          <Route path="/map" element={<OutbreakMapPage />} />
-          <Route path="/alerts-risk" element={<AlertsRiskPage />} />
-          <Route path="*" element={<Navigate to="/dashboard" replace />} />
-        </Routes>
-      </Suspense>
-    </AppShell>
+    <Suspense fallback={<PageLoading />}>
+      <Routes>
+        <Route path="/" element={<FarmerPwaPage />} />
+        <Route path="/farmer/*" element={<FarmerPwaPage />} />
+        <Route
+          path="/officer"
+          element={isAuthenticated ? <Navigate to="/dashboard" replace /> : <OfficerLoginPage />}
+        />
+        <Route path="/officer/*" element={<Navigate to={isAuthenticated ? '/dashboard' : '/officer'} replace />} />
+        <Route
+          path="/dashboard"
+          element={isAuthenticated ? <AppShell><OfficerDashboardPage /></AppShell> : <Navigate to="/officer" replace />}
+        />
+        <Route
+          path="/map"
+          element={isAuthenticated ? <AppShell><OutbreakMapPage /></AppShell> : <Navigate to="/officer" replace />}
+        />
+        <Route
+          path="/alerts-risk"
+          element={isAuthenticated ? <AppShell><AlertsRiskPage /></AppShell> : <Navigate to="/officer" replace />}
+        />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </Suspense>
   );
 };
 

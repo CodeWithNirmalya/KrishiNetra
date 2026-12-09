@@ -385,6 +385,22 @@ cd <REPOSITORY_DIRECTORY>
 
 **Environment variables:** not yet defined. Never commit real credentials; use `.env` files excluded by `.gitignore`.
 
+### Current W4 Farmer PWA
+
+The farmer experience is part of the existing React application in `frontend/`; it does not have a separate root-level Vite project. From the repository root:
+
+```powershell
+Set-Location frontend
+npm ci
+npm run dev
+```
+
+The Vite development server proxies `/api` to the W2 service on `http://localhost:8000`. To use another backend origin, copy `frontend/.env.example` to `frontend/.env.local` and set `VITE_API_BASE_URL` to that origin. The farmer PWA is at `/`; the existing W5 Officer Dashboard remains at `/officer` and its existing dashboard routes.
+
+The diagnosis flow uses W2 `POST /api/v1/diagnose` with multipart `image`, `crop`, and `consent`, plus `device_id`, `lat`, and `lon` only when location sharing is explicitly enabled. W2 snaps coordinates to a coarse cell before storage. Device registration and diagnosis history use the existing W2 endpoints. Server history contains only consented, located, non-healthy diagnoses; other diagnosis history is stored locally in the browser and is labelled as local demo data.
+
+Farmer profile/login, demo-village selection, and sample notifications are local-only demo features. They are not W2 authentication, live alerts, or server-backed profile data. The PWA caches its app shell, but diagnosis requires a network connection. The W2 model adapter currently supplies neither severity nor Grad-CAM heatmaps; the UI renders those fields only if the service provides them.
+
 ---
 
 ## 🎬 Demo Workflow

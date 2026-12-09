@@ -317,3 +317,33 @@ def test_token_with_incorrect_role_is_rejected_by_protected_endpoint(monkeypatch
         )
 
     assert response.status_code == 401
+
+def test_device_diagnosis_history():
+    with TestClient(app) as c:
+        # Register a device
+        device = c.post(
+            "/api/v1/devices",
+            json={"village": "Test Village"}
+        )
+        assert device.status_code == 200
+
+        device_id = device.json()["device_id"]
+
+        # Empty history should return an empty list
+        response = c.get(
+            f"/api/v1/devices/{device_id}/diagnoses"
+        )
+        assert response.status_code == 200
+        assert response.json() == []
+
+        # Unknown device should return 404
+        response = c.get(
+            "/api/v1/devices/unknown-device/diagnoses"
+        )
+        assert response.status_code == 404
+
+        # Invalid limit should return 422
+        response = c.get(
+            f"/api/v1/devices/{device_id}/diagnoses?limit=101"
+        )
+        assert response.status_code == 422
