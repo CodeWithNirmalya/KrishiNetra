@@ -1,7 +1,14 @@
-import { AlertItem, Cluster, ClusterRunResult, RiskResponse, VerifyResult } from './types';
+import {
+  AlertItem,
+  Cluster,
+  ClusterRunResult,
+  DeviceRegistration,
+  DiagnosisHistory,
+  RiskResponse,
+  VerifyResult,
+} from './types';
 import { mockStore } from './mockData';
-
-const API_BASE = '/api/v1';
+import { API_BASE } from './base';
 
 async function request<T>(path: string, options: RequestInit = {}, token?: string | null): Promise<T> {
   const headers: Record<string, string> = {
@@ -96,4 +103,15 @@ export async function fetchRisk(isDemo: boolean, crop: string, cell: string): Pr
   return request<RiskResponse>(
     `/risk?crop=${encodeURIComponent(crop)}&cell=${encodeURIComponent(cell)}`
   );
+}
+
+export async function registerDevice(village?: string, lat?: number, lon?: number): Promise<DeviceRegistration> {
+  return request<DeviceRegistration>('/devices', {
+    method: 'POST',
+    body: JSON.stringify({ village, lat, lon }),
+  });
+}
+
+export async function fetchDiagnosisHistory(deviceId: string): Promise<DiagnosisHistory[]> {
+  return request<DiagnosisHistory[]>(`/devices/${encodeURIComponent(deviceId)}/diagnoses?limit=20`);
 }

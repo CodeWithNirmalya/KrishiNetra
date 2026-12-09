@@ -1,0 +1,35 @@
+{
+  "added": {
+    "potato_ethiopia|potato_healthy|train": 310,
+    "potato_ethiopia|potato_healthy|val": 34,
+    "potato_ethiopia|potato_late_blight|train": 60,
+    "potato_ethiopia|potato_late_blight|val": 7,
+    "potato_indonesia|potato_healthy|test_new_field": 200,
+    "potato_indonesia|potato_late_blight|test_new_field": 305,
+    "potato_irish|potato_early_blight|train": 121,
+    "potato_irish|potato_early_blight|val": 14,
+    "potato_irish|potato_healthy|train": 249,
+    "potato_irish|potato_healthy|val": 28,
+    "rice_dhan|paddy_blast|test_rice_field": 37,
+    "rice_dhan|paddy_blast|train": 36,
+    "rice_dhan|paddy_brown_spot|test_rice_field": 25,
+    "rice_dhan|paddy_brown_spot|train": 24,
+    "tomato_bd2025|tomato_early_blight|train": 423,
+    "tomato_bd2025|tomato_early_blight|val": 47,
+    "tomato_bd2025|tomato_healthy|train": 283,
+    "tomato_bd2025|tomato_healthy|val": 31,
+    "tomato_bd2025|tomato_late_blight|train": 85,
+    "tomato_bd2025|tomato_late_blight|val": 10,
+    "tomato_bd2025|tomato_leaf_curl_virus|train": 164,
+    "tomato_bd2025|tomato_leaf_curl_virus|val": 18
+  },
+  "removed": {
+    "copy within new data: potato_indonesia": 43,
+    "copy within new data: rice_dhan": 1,
+    "copy within new data: potato_irish": 73,
+    "copy within new data: potato_ethiopia": 19,
+    "other label in existing data: tomato_bd2025": 52,
+    "copy of existing data: tomato_bd2025": 16,
+    "copy within new data: tomato_bd2025": 121
+  }
+}

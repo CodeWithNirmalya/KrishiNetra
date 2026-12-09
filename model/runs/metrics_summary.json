@@ -1,0 +1,37 @@
+{
+  "test_lab": {
+    "images": 1147,
+    "accuracy": 0.988666085440279,
+    "macro_f1": 0.9899632727771898,
+    "accuracy_crop_known": 0.99128160418483,
+    "macro_f1_crop_known": 0.9923581944904034
+  },
+  "test_plantdoc": {
+    "images": 147,
+    "accuracy": 0.673469387755102,
+    "macro_f1": 0.6886503798390939,
+    "accuracy_crop_known": 0.7959183673469388,
+    "macro_f1_crop_known": 0.8081779193667957
+  },
+  "test_field_seen": {
+    "images": 477,
+    "accuracy": 0.9769392033542977,
+    "macro_f1": 0.9774004049650568,
+    "accuracy_crop_known": 0.9790356394129979,
+    "macro_f1_crop_known": 0.9782860922583965
+  },
+  "test_new_field": {
+    "images": 505,
+    "accuracy": 0.6455445544554456,
+    "macro_f1": 0.7779411764705882,
+    "accuracy_crop_known": 0.8316831683168316,
+    "macro_f1_crop_known": 0.8831768001318174
+  },
+  "test_rice_field": {
+    "images": 62,
+    "accuracy": 0.8064516129032258,
+    "macro_f1": 0.8094405594405594,
+    "accuracy_crop_known": 0.8064516129032258,
+    "macro_f1_crop_known": 0.8094405594405594
+  }
+}

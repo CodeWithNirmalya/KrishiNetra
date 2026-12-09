@@ -1,0 +1,688 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KrishiNetra: leaf check</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath d='M3 24C12 8 36 8 45 24 36 40 12 40 3 24Z' fill='%231d7a4a'/%3E%3Ccircle cx='24' cy='24' r='7' fill='%23f2b134'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --paper: #f3f6f1; --card: #fff; --ink: #11251b; --soft: #566a5e; --line: #dbe4d8;
+    --leaf: #1d7a4a; --leaf-deep: #0f4a2d; --mist: #e6efe2; --dark: #0c1a13; --sun: #f2b134; --warn: #8a4b00;
+    --head: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+    --num: Bahnschrift, "Segoe UI", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--paper); color: var(--ink);
+    font: 16px/1.55 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+  main, header, footer { max-width: 1180px; margin: 0 auto; padding-inline: 22px; }
+  header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding-block: 16px; }
+  .brand { display: flex; align-items: center; gap: 10px; font: 700 1.35rem var(--head); letter-spacing: -.01em;
+    background: none; border: 0; padding: 0; color: inherit; cursor: pointer; }
+  .brand svg { width: 38px; height: 38px; }
+  h1 { font: 750 clamp(2rem, 5vw, 3.4rem)/1.05 var(--head); letter-spacing: -.025em; margin: 18px 0 12px; max-width: 15ch; }
+  h2 { font: 700 1.2rem var(--head); margin: 0 0 10px; }
+  p { margin: 0 0 12px; }
+  .soft { color: var(--soft); }
+  button { font: 600 .95rem var(--head); border: 1px solid var(--line); background: var(--card); color: var(--ink);
+    border-radius: 999px; padding: 9px 18px; cursor: pointer; }
+  button:hover:not(:disabled) { border-color: var(--leaf); }
+  button:disabled { opacity: .45; cursor: default; }
+  .primary { background: var(--leaf); border-color: var(--leaf); color: #fff; }
+  .primary:hover:not(:disabled) { background: var(--leaf-deep); }
+  :focus-visible, input:focus-visible + span { outline: 3px solid var(--sun); outline-offset: 2px; }
+  input[type=file], .crops input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+
+  .crops { border: 0; margin: 0; padding: 4px; display: inline-flex; background: var(--mist); border-radius: 999px; }
+  .crops legend { position: absolute; clip-path: inset(50%); }
+  .crops span { display: block; padding: 7px 20px; border-radius: 999px; cursor: pointer; font: 600 .95rem var(--head); }
+  .crops input:checked + span { background: var(--leaf); color: #fff; }
+
+  /* first screen */
+  #home { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 36px; align-items: start; padding-top: 8px; }
+  #drop { display: grid; place-items: center; text-align: center; gap: 12px; padding: 36px 20px; margin-top: 22px;
+    border: 2px dashed #b5c8b4; border-radius: 22px; background: var(--card); }
+  #drop.over { border-color: var(--leaf); background: var(--mist); }
+  #drop svg { width: 64px; height: 64px; }
+  .actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+  #samples-block { margin-top: 20px; }
+  .gallery { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .gallery button { padding: 0; border: 0; border-radius: 14px; overflow: hidden; aspect-ratio: 1; background: var(--mist); }
+  .gallery img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .25s; }
+  .gallery button:hover img { transform: scale(1.08); }
+
+  /* examination */
+  #exam { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+  @media (max-width: 880px) { #home, #exam { grid-template-columns: minmax(0, 1fr); } .gallery { grid-template-columns: repeat(3, 1fr); } }
+  #viewer { position: relative; background: var(--dark); border-radius: 22px; height: min(68vh, 600px); min-height: 320px;
+    display: grid; place-items: center; overflow: hidden; }
+  #view { display: block; touch-action: pan-y; border-radius: 8px; }
+  @media (max-width: 880px) { #viewer { height: min(68vh, 104vw); } }
+  #viewer.compare #view { cursor: ew-resize; touch-action: none; }
+  #viewer.cover #view { cursor: crosshair; }
+  #status { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); white-space: nowrap;
+    background: #000b; color: #fff; padding: 6px 16px; border-radius: 999px; font: 600 .9rem var(--head); }
+  .tag { position: absolute; top: 14px; padding: 3px 12px; border-radius: 999px; background: #000b; color: #fff; font-size: .82rem; }
+  #tag-left { left: 14px; } #tag-right { right: 14px; }
+  .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin-top: 12px; }
+  .modes { display: flex; flex-wrap: wrap; gap: 6px; }
+  .modes button[aria-pressed=true] { background: var(--ink); border-color: var(--ink); color: #fff; }
+  .toolbar label { display: flex; align-items: center; gap: 8px; color: var(--soft); font-size: .9rem; }
+  input[type=range] { accent-color: var(--leaf); }
+  .scale { display: flex; align-items: center; gap: 8px; color: var(--soft); font-size: .85rem; margin-top: 10px; }
+  .scale i { width: 150px; height: 10px; border-radius: 5px; background: linear-gradient(90deg, #00f, #0ff, #0f0, #ff0, #f00); }
+  #explain { margin-top: 8px; min-height: 3.2em; color: var(--soft); }
+
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 20px; margin-bottom: 14px; }
+  .card.rise { animation: rise .5s cubic-bezier(.2, .8, .3, 1) both; }
+  @keyframes rise { from { opacity: 0; transform: translateY(14px); } }
+  .headline { display: flex; align-items: center; gap: 16px; }
+  .ring { --p: 0; width: 92px; height: 92px; flex: none; border-radius: 50%; display: grid; place-items: center;
+    background: conic-gradient(var(--ring, var(--leaf)) calc(var(--p) * 1%), var(--mist) 0); }
+  .ring b { width: 74px; height: 74px; border-radius: 50%; background: var(--card); display: grid; place-items: center;
+    font: 600 1.45rem var(--num); }
+  #verdict { font: 750 1.7rem/1.15 var(--head); margin: 0 0 4px; letter-spacing: -.01em; }
+  .retake { --ring: var(--sun); }
+  .retake #verdict { color: var(--warn); }
+  #signs { margin: 14px 0 0; }
+  #truth { margin: 12px 0 0; padding: 9px 14px; border-radius: 12px; background: var(--mist); font-size: .92rem; }
+  #truth.miss { background: #fdecc8; }
+  #caution { margin: 12px 0 0; font-size: .9rem; color: var(--warn); }
+  .row { display: grid; grid-template-columns: 1fr 52px; gap: 3px 8px; margin-top: 10px; }
+  .row b { font: 600 1rem var(--num); text-align: right; }
+  .bar { grid-column: 1 / -1; height: 8px; border-radius: 4px; background: var(--mist); overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 0; background: #9db8a4; transition: width .8s cubic-bezier(.2, .8, .3, 1); }
+  .row:first-child .bar i { background: var(--leaf); }
+  #cover-result strong { font: 600 1.15rem var(--num); }
+
+  details { margin-top: 8px; } summary { cursor: pointer; font: 600 1.05rem var(--head); }
+  .inside { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 14px; }
+  @media (max-width: 640px) { .inside { grid-template-columns: 1fr; } }
+  .inside figure { margin: 0; }
+  .inside img { width: 100%; border-radius: 12px; image-rendering: pixelated; display: block; }
+  figcaption { color: var(--soft); font-size: .88rem; margin-top: 6px; }
+  #history { margin-top: 26px; }
+  #history div { display: flex; gap: 10px; overflow-x: auto; padding: 4px; }
+  #history button { padding: 6px; border-radius: 14px; flex: none; width: 118px; font-size: .78rem; line-height: 1.25; }
+  #history img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 9px; display: block; margin-bottom: 4px; }
+  /* charts view: the pictures drawn by report.py and nothing else */
+  #charts { display: none; max-width: 900px; padding-bottom: 28px; }
+  #charts a { display: block; background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 8px;
+    margin-bottom: 16px; }
+  #charts img { display: block; width: 100%; height: auto; }
+  body.charts-open #charts { display: block; }
+  body.charts-open :is(#home, #exam, #history, footer, .crops) { display: none !important; }
+  .top { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+  footer { color: var(--soft); font-size: .86rem; padding-block: 34px; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<header>
+  <button class="brand" id="brand" type="button">
+    <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M3 24C12 8 36 8 45 24 36 40 12 40 3 24Z" fill="#1d7a4a"/>
+      <path d="M5 24H43M16 24l7-8M24 24l7-8M16 24l7 8M24 24l7 8" stroke="#bfe0c6" stroke-width="1.4" fill="none"/>
+      <circle cx="24" cy="24" r="7" fill="#f2b134"/><circle cx="24" cy="24" r="3" fill="#11251b"/></svg>
+    KrishiNetra
+  </button>
+  <div class="top">
+  <fieldset class="crops">
+    <legend>Crop</legend>
+    <label><input type="radio" name="crop" value="tomato" checked><span>Tomato</span></label>
+    <label><input type="radio" name="crop" value="potato"><span>Potato</span></label>
+    <label><input type="radio" name="crop" value="paddy"><span>Paddy</span></label>
+  </fieldset>
+  <button id="charts-toggle" type="button" hidden>Charts</button>
+  </div>
+</header>
+
+<main>
+  <input id="file" type="file" accept="image/*">
+  <input id="camera" type="file" accept="image/*" capture="environment">
+
+  <section id="home">
+    <div>
+      <h1>See what the model sees in your leaf</h1>
+      <p class="soft">Add one photo of a tomato, potato or paddy leaf. You get a likely disease and a heat-map of the spots that decided it.</p>
+      <div id="drop">
+        <svg viewBox="0 0 64 64" aria-hidden="true" fill="none" stroke="#1d7a4a" stroke-width="2.5" stroke-linecap="round">
+          <path d="M32 54C12 46 12 20 32 8c20 12 20 38 0 46Z"/><path d="M32 54V22M32 34l-9-8M32 42l10-9"/></svg>
+        <div><b>Drop a leaf photo here</b><br><span class="soft">One leaf, close up, in daylight works best.</span></div>
+        <div class="actions">
+          <button type="button" class="primary" data-pick="file">Choose a photo</button>
+          <button type="button" data-pick="camera">Use camera</button>
+        </div>
+      </div>
+    </div>
+    <div id="samples-block" hidden>
+      <h2>No photo handy? Try a real field photo</h2>
+      <p class="soft">All were kept out of training; some come from collections the model learned from, so those are easier. The page tells you when it gets one wrong.</p>
+      <div class="gallery" id="gallery"></div>
+    </div>
+  </section>
+
+  <section id="exam" hidden>
+    <div>
+      <div id="viewer">
+        <canvas id="view" tabindex="0" aria-label="Your leaf photo with the model's heat-map"></canvas>
+        <span class="tag" id="tag-left" hidden>Photo</span>
+        <span class="tag" id="tag-right" hidden>Grad-CAM</span>
+        <span id="status" role="status" hidden></span>
+      </div>
+      <div class="toolbar">
+        <div class="modes" role="group" aria-label="How to show the heat-map">
+          <button type="button" data-mode="compare">Compare</button>
+          <button type="button" data-mode="heat">Heat-map</button>
+          <button type="button" data-mode="spot">Spotlight</button>
+          <button type="button" data-mode="photo">Photo</button>
+          <button type="button" data-mode="cover">Cover test</button>
+        </div>
+        <label>Strength <input type="range" id="strength" min="20" max="100" value="75"></label>
+      </div>
+      <div class="scale" id="scale"><span>little effect</span><i></i><span>decided the answer</span></div>
+      <p id="explain" aria-live="polite"></p>
+    </div>
+
+    <div>
+      <div class="card" id="result" hidden aria-live="polite">
+        <div class="headline">
+          <div class="ring" id="ring"><b id="sure"></b></div>
+          <div><p id="verdict"></p><p class="soft" id="detail" style="margin:0"></p></div>
+        </div>
+        <p id="signs"></p>
+        <p id="truth" hidden></p>
+        <p id="caution" hidden></p>
+      </div>
+      <div class="card" id="cover-card" hidden>
+        <h2>Cover test</h2>
+        <p class="soft">Tap the leaf to hide a spot and ask the model again. If hiding a spot lowers the score, the model really was using it.</p>
+        <button type="button" id="cover-hot">Hide the hottest spot</button>
+        <p id="cover-result" aria-live="polite" style="margin:12px 0 0"></p>
+      </div>
+      <div class="card" id="scores-card" hidden>
+        <h2>All possibilities</h2>
+        <div id="bars"></div>
+      </div>
+      <div class="actions" style="justify-content:flex-start">
+        <button type="button" class="primary" data-pick="file">Check another leaf</button>
+        <button type="button" id="back">Sample photos</button>
+        <button type="button" id="save" disabled>Save result image</button>
+      </div>
+    </div>
+
+    <details style="grid-column:1/-1">
+      <summary>Look inside the model</summary>
+      <div class="inside">
+        <figure><img id="in-input" alt="The resized photo"><figcaption>What the model receives: your photo squeezed to 224 by 224.</figcaption></figure>
+        <figure><img id="in-early" alt="First layer outputs"><figcaption>16 outputs of the first layer: edges, veins and colour changes.</figcaption></figure>
+        <figure><img id="in-middle" alt="Deeper layer outputs"><figcaption>16 outputs of a deeper layer: spots and shapes.</figcaption></figure>
+      </div>
+    </details>
+  </section>
+
+  <section id="history" hidden>
+    <h2>Checked so far</h2>
+    <div></div>
+  </section>
+  <section id="charts" aria-label="Model result charts"></section>
+</main>
+
+<footer>Demo model made in a student project. It always picks one of its disease classes, even for a photo that is not a leaf,
+and it can be confidently wrong on field photos. Confirm anything serious with a local agriculture officer.</footer>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const view = $("view"), pen = view.getContext("2d"), viewer = $("viewer");
+const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const SIGNS = {
+  tomato_early_blight: "Look for brown spots with rings like a target, often with a yellow edge, on older leaves first.",
+  tomato_late_blight: "Look for large, irregular, water-soaked grey-green or brown patches that spread fast in cool wet weather.",
+  tomato_leaf_curl_virus: "Look for leaves curling upward, staying small and yellowing at the edges. Whiteflies spread it.",
+  tomato_healthy: "A healthy leaf has even green colour with no spots, curling or yellowing.",
+  potato_early_blight: "Look for dark spots with rings inside them, often stopped by veins, on older leaves first.",
+  potato_late_blight: "Look for dark water-soaked patches, often from the tip or edge, with pale growth underneath in humid weather.",
+  potato_healthy: "A healthy leaf has even green colour with no spots, curling or yellowing.",
+  paddy_blast: "Look for diamond-shaped spots with grey centres and brown edges.",
+  paddy_brown_spot: "Look for many small round or oval brown spots, often with a yellow ring.",
+  paddy_bacterial_leaf_blight: "Look for yellow to straw-coloured streaks running down from the tip or edges.",
+  paddy_healthy: "A healthy leaf is evenly green with no spots or dried streaks.",
+};
+/* shown with every answer for a crop whose field results are known to be weak */
+const CAUTION = {
+  potato: "Potato is weaker than tomato on field photos. Early and late blight are sometimes mixed up.",
+  paddy: "Paddy is the least proven crop. It has not been tested on farms outside the collections it learned from.",
+};
+const MODE_TEXT = {
+  compare: "Drag across the picture. Left is your photo, right is the Grad-CAM heat-map.",
+  heat: "Red areas pushed the model most toward its answer, blue areas hardly at all. It does not measure infected area.",
+  spot: "Only the areas the model leaned on stay lit.",
+  photo: "Your photo as uploaded.",
+  cover: "Tap anywhere on the leaf to hide that spot.",
+};
+
+let current = null;      // the examination on screen
+let run = 0;             // ignores answers that arrive after a newer request
+let samples = [];
+
+const crop = () => document.querySelector("input[name=crop]:checked").value;
+const nice = (name) => name.replaceAll("_", " ").replace(/^./, (c) => c.toUpperCase());
+const pct = (x) => Math.floor(x * 100) + "%";   // round down, so 69.7% never reads as the 70% needed
+const loadImage = (src) => new Promise((done, fail) => {
+  const image = new Image();
+  image.onload = () => done(image);
+  image.onerror = () => fail(new Error("That file is not a readable image."));
+  image.src = src;
+});
+
+function canvasOf(width, height) {
+  const canvas = document.createElement("canvas");
+  canvas.width = width; canvas.height = height;
+  return canvas;
+}
+
+/* grey Grad-CAM -> a coloured layer (classic blue to red) and a darkness mask for the spotlight */
+function layers(grey) {
+  const size = 224;
+  const source = canvasOf(size, size).getContext("2d", { willReadFrequently: true });
+  source.drawImage(grey, 0, 0, size, size);
+  const values = source.getImageData(0, 0, size, size).data;
+  const heat = canvasOf(size, size), spot = canvasOf(size, size);
+  const h = new ImageData(size, size), s = new ImageData(size, size);
+  const band = (v, at) => 255 * Math.min(1, Math.max(0, 1.5 - Math.abs(4 * v - at)));
+  for (let i = 0; i < values.length; i += 4) {
+    const v = values[i] / 255;
+    h.data.set([band(v, 3), band(v, 2), band(v, 1), 255 * Math.min(1, 0.18 + v)], i);
+    s.data.set([5, 14, 9, 235 * Math.min(1, Math.max(0, (0.55 - v) / 0.4))], i);
+  }
+  heat.getContext("2d").putImageData(h, 0, 0);
+  spot.getContext("2d").putImageData(s, 0, 0);
+  return { heat, spot };
+}
+
+function fit() {
+  if (!current || $("exam").hidden) return;
+  const { image } = current;
+  const scale = Math.min((viewer.clientWidth - 28) / image.width, (viewer.clientHeight - 28) / image.height);
+  const width = Math.round(image.width * scale), height = Math.round(image.height * scale);
+  view.style.width = width + "px"; view.style.height = height + "px";
+  view.width = width * devicePixelRatio; view.height = height * devicePixelRatio;
+  draw();
+}
+
+/* the heat layer is square because the model squeezes the photo; stretching it back lines it up */
+function draw() {
+  if (!current) return;
+  const { image, maps, mode, split, cover, scanAt, bloom } = current;
+  const w = view.width, h = view.height;
+  pen.clearRect(0, 0, w, h);
+  pen.drawImage(image, 0, 0, w, h);
+  const strength = $("strength").value / 100;
+  const divided = mode === "compare" && bloom === 1;
+  if (maps && bloom > 0 && mode !== "photo" && mode !== "cover") {
+    pen.save();
+    pen.beginPath();
+    if (bloom < 1) {
+      const [px, py] = current.data.explain.peak;
+      pen.arc(px * w, py * h, bloom * Math.hypot(w, h), 0, 7);
+    } else if (mode === "compare") {
+      pen.rect(split * w, 0, w, h);
+    } else {
+      pen.rect(0, 0, w, h);
+    }
+    pen.clip();
+    pen.globalAlpha = mode === "spot" ? Math.min(1, strength + .2) : strength * .8;
+    pen.drawImage(mode === "spot" ? maps.spot : maps.heat, 0, 0, w, h);
+    pen.restore();
+    if (divided) {
+      pen.fillStyle = "#fff";
+      pen.fillRect(split * w - devicePixelRatio, 0, 2 * devicePixelRatio, h);
+      pen.beginPath(); pen.arc(split * w, h / 2, 13 * devicePixelRatio, 0, 7); pen.fill();
+      pen.fillStyle = "#11251b";
+      pen.font = `${15 * devicePixelRatio}px sans-serif`; pen.textAlign = "center"; pen.textBaseline = "middle";
+      pen.fillText("‹ ›", split * w, h / 2);
+    }
+  }
+  if (mode === "cover" && cover) paintCover(pen, w, h, cover, true);
+  if (scanAt !== null) {
+    const y = scanAt * h;
+    const glow = pen.createLinearGradient(0, y - h * .22, 0, y);
+    glow.addColorStop(0, "#7dffb000"); glow.addColorStop(1, "#7dffb080");
+    pen.fillStyle = glow; pen.fillRect(0, y - h * .22, w, h * .22);
+    pen.fillStyle = "#eafff1"; pen.fillRect(0, y, w, 2 * devicePixelRatio);
+  }
+  $("tag-left").hidden = $("tag-right").hidden = !(divided && maps);
+}
+
+function paintCover(context, w, h, spot, outline) {
+  context.fillStyle = current.mean;
+  context.beginPath();
+  context.arc(spot[0] * w, spot[1] * h, .17 * Math.min(w, h), 0, 7);
+  context.fill();
+  if (!outline) return;
+  context.lineWidth = 2 * devicePixelRatio; context.strokeStyle = "#fff"; context.setLineDash([8, 6]);
+  context.stroke(); context.setLineDash([]);
+}
+
+function animate(ms, step, mine) {
+  if (calm) { step(1); return Promise.resolve(); }
+  return new Promise((done) => {
+    let over = false;
+    const finish = () => { if (!over) { over = true; if (mine === run) step(1); done(); } };
+    const start = performance.now();
+    const tick = (now) => {
+      const t = Math.min(1, Math.max(0, (now - start) / ms));
+      if (over || mine !== run) return done();
+      if (t === 1) return finish();
+      step(t);
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+    setTimeout(finish, ms + 300); // hidden tabs pause animation frames
+  });
+}
+
+function setMode(mode) {
+  if (!current) return;
+  current.mode = mode; current.cover = null;
+  for (const button of document.querySelectorAll("[data-mode]")) {
+    button.setAttribute("aria-pressed", String(button.dataset.mode === mode));
+  }
+  viewer.classList.toggle("compare", mode === "compare");
+  viewer.classList.toggle("cover", mode === "cover");
+  $("cover-card").hidden = mode !== "cover";
+  $("cover-result").textContent = "";
+  $("scale").hidden = !(mode === "compare" || mode === "heat");
+  $("explain").textContent = current.maps || mode === "photo" || mode === "cover"
+    ? MODE_TEXT[mode] : "The heat-map is not available for this model file.";
+  draw();
+}
+
+function showAnswer(exam) {
+  const { data } = exam;
+  const top = data.results[0], key = `${data.crop}_${top.disease}`;
+  const result = $("result");
+  result.classList.toggle("retake", data.retake);
+  $("verdict").textContent = data.retake ? "Not sure. Retake the photo" : nice(top.disease);
+  $("detail").textContent = data.retake
+    ? `Best guess: ${nice(top.disease).toLowerCase()}. Move closer, fill the frame with one leaf, use daylight.`
+    : `${nice(data.crop)} leaf, ${pct(top.confidence)} confidence`;
+  $("signs").textContent = `${data.retake ? "If it is " + nice(top.disease).toLowerCase() + ": " : ""}${SIGNS[key]}`;
+  $("truth").hidden = !exam.truth;
+  if (exam.truth) {
+    const match = exam.truth === top.disease;
+    $("truth").className = match ? "" : "miss";
+    $("truth").textContent = `This sample is labelled ${nice(exam.truth).toLowerCase()} by the people who collected it. `
+      + (match ? "The model agrees." : "The model got this one wrong.");
+  }
+  $("caution").hidden = !CAUTION[data.crop];
+  $("caution").textContent = CAUTION[data.crop] || "";
+  $("sure").textContent = pct(top.confidence);
+  $("bars").replaceChildren(...data.results.map((r) => {
+    const row = document.createElement("div");
+    row.className = "row";
+    row.innerHTML = '<span></span><b></b><div class="bar"><i></i></div>';
+    row.children[0].textContent = nice(r.disease);
+    row.children[1].textContent = pct(r.confidence);
+    return row;
+  }));
+  for (const card of [result, $("scores-card")]) {
+    card.hidden = false; card.classList.remove("rise"); void card.offsetWidth; card.classList.add("rise");
+  }
+  const ring = $("ring");
+  animate(900, (t) => ring.style.setProperty("--p", top.confidence * 100 * (1 - (1 - t) ** 3)), run);
+  setTimeout(() => [...$("bars").querySelectorAll("i")].forEach((bar, i) => (bar.style.width = pct(data.results[i].confidence))), 60);
+  for (const name of ["input", "early", "middle"]) {
+    const img = $("in-" + name);
+    if (data.explain[name]) img.src = data.explain[name];
+    img.closest("figure").hidden = !data.explain[name];
+  }
+  $("save").disabled = false;
+}
+
+function showExam() { closeCharts(); $("home").hidden = true; $("exam").hidden = false; }
+function showHome() { closeCharts(); run++; $("home").hidden = false; $("exam").hidden = true; }
+
+// the address ends in #charts while the charts are open, so the view can be linked to and "Back" works
+function syncCharts() {
+  const open = location.hash === "#charts";
+  document.body.classList.toggle("charts-open", open);
+  $("charts-toggle").textContent = open ? "Try a photo" : "Charts";
+  scrollTo(0, 0);
+  if (!open && !$("exam").hidden) fit();
+}
+function closeCharts() {
+  if (location.hash !== "#charts") return;
+  history.replaceState(null, "", location.pathname);
+  syncCharts();
+}
+
+async function ask(exam, blob, explain) {
+  const response = await fetch(`/predict?crop=${exam.crop}${explain ? "&explain=1" : ""}`, { method: "POST", body: blob });
+  const answer = await response.json();
+  if (!response.ok) throw new Error(answer.error);
+  return answer;
+}
+
+async function examine(blob, truth = null) {
+  const mine = ++run;
+  showExam();
+  for (const id of ["result", "scores-card", "cover-card"]) $(id).hidden = true;
+  $("save").disabled = true;
+  $("explain").textContent = "";
+  const status = $("status");
+  try {
+    const image = await loadImage(URL.createObjectURL(blob));
+    if (mine !== run) return;
+    const one = canvasOf(1, 1).getContext("2d");
+    one.drawImage(image, 0, 0, 1, 1);
+    const [r, g, b] = one.getImageData(0, 0, 1, 1).data;
+    const exam = current = { blob, truth, image, crop: crop(), mean: `rgb(${r},${g},${b})`, data: null, maps: null,
+      mode: "photo", split: .5, cover: null, scanAt: null, bloom: 0, baseline: null };
+    setMode("photo");
+    $("explain").textContent = "";
+    fit();
+    window.scrollTo({ top: 0, behavior: calm ? "auto" : "smooth" });
+    status.hidden = false; status.textContent = "Reading the leaf";
+    const request = ask(exam, blob, true);
+    request.catch(() => {});
+    await animate(900, (t) => { exam.scanAt = t; draw(); }, mine);
+    status.textContent = "Looking for spots and patterns";
+    await animate(900, (t) => { exam.scanAt = t; draw(); }, mine);
+    const data = await request;
+    if (mine !== run) return;
+    exam.data = data;
+    exam.scanAt = null;
+    if (data.explain.heat) {
+      status.textContent = "Tracing what decided it";
+      exam.maps = layers(await loadImage(data.explain.heat));
+      exam.mode = "heat";
+      await animate(1100, (t) => { exam.bloom = Math.max(.001, t * t); draw(); }, mine);
+    }
+    if (mine !== run) return;
+    exam.bloom = 1;
+    status.hidden = true;
+    setMode(exam.maps ? "compare" : "photo");
+    showAnswer(exam);
+    remember(exam);
+    if (exam.maps) await animate(700, (t) => { exam.split = 1 - .5 * t; draw(); }, mine);
+  } catch (error) {
+    if (mine !== run) return;
+    status.hidden = true;
+    $("result").hidden = false;
+    $("result").classList.add("retake");
+    $("verdict").textContent = "Could not check this photo";
+    $("detail").textContent = error.message;
+    $("signs").textContent = ""; $("sure").textContent = ""; $("truth").hidden = true; $("caution").hidden = true;
+  }
+}
+
+function remember(exam) {
+  const small = canvasOf(160, 160), side = Math.min(exam.image.width, exam.image.height);
+  small.getContext("2d").drawImage(exam.image, (exam.image.width - side) / 2, (exam.image.height - side) / 2, side, side, 0, 0, 160, 160);
+  const top = exam.data.results[0];
+  const button = document.createElement("button");
+  button.type = "button";
+  const img = new Image();
+  img.src = small.toDataURL("image/jpeg", .8);
+  img.alt = "";
+  button.append(img, `${nice(exam.crop)}: ${exam.data.retake ? "not sure" : nice(top.disease).toLowerCase() + " " + pct(top.confidence)}`);
+  button.addEventListener("click", () => {
+    run++;
+    current = exam;
+    exam.scanAt = null; exam.bloom = 1; exam.split = .5;
+    document.querySelector(`input[name=crop][value=${exam.crop}]`).checked = true;
+    showExam(); fit(); setMode(exam.maps ? "compare" : "photo"); showAnswer(exam); $("status").hidden = true;
+    window.scrollTo({ top: 0, behavior: calm ? "auto" : "smooth" });
+  });
+  const strip = $("history").querySelector("div");
+  strip.prepend(button);
+  while (strip.children.length > 12) strip.lastChild.remove();
+  $("history").hidden = false;
+}
+
+/* cover test: before and after go through the same resize, so only the hidden spot differs */
+async function coverAt(spot) {
+  const exam = current, mine = run;
+  if (!exam?.data) return;
+  const scale = Math.min(1, 900 / Math.max(exam.image.width, exam.image.height));
+  const work = canvasOf(Math.round(exam.image.width * scale), Math.round(exam.image.height * scale));
+  const context = work.getContext("2d");
+  const jpeg = () => new Promise((done) => work.toBlob(done, "image/jpeg", .95));
+  const box = $("cover-result");
+  try {
+    context.drawImage(exam.image, 0, 0, work.width, work.height);
+    exam.baseline ??= await ask(exam, await jpeg(), false);
+    paintCover(context, work.width, work.height, spot, false);
+    const after = await ask(exam, await jpeg(), false);
+    if (mine !== run || exam.mode !== "cover") return;
+    exam.cover = spot; draw();
+    const top = exam.baseline.results[0];
+    const now = after.results.find((r) => r.disease === top.disease).confidence;
+    const change = Math.round((top.confidence - now) * 100);
+    const verdict = after.results[0].disease !== top.disease
+      ? `The answer changed to ${nice(after.results[0].disease).toLowerCase()}: the model was relying on that spot.`
+      : change >= 15 ? "A big drop: the model was relying on that spot."
+      : change >= 5 ? "A small drop: that spot mattered a little."
+      : "Hardly any change: the model was not depending on that spot.";
+    box.innerHTML = '<span></span> <strong></strong><br><span class="soft"></span>';
+    const [name, score, , meaning] = box.children;
+    name.textContent = `${nice(top.disease)}:`;
+    score.textContent = `${pct(top.confidence)} before, ${pct(now)} with the spot hidden`;
+    meaning.textContent = verdict;
+  } catch (error) {
+    box.textContent = error.message;
+  }
+}
+
+function saveImage() {
+  const exam = current, top = exam.data.results[0];
+  const width = 1200, photoW = 590, photoH = Math.round(photoW * exam.image.height / exam.image.width);
+  const card = canvasOf(width, photoH + 170), c = card.getContext("2d");
+  c.fillStyle = "#f3f6f1"; c.fillRect(0, 0, width, card.height);
+  c.drawImage(exam.image, 5, 5, photoW, photoH);
+  c.drawImage(exam.image, 605, 5, photoW, photoH);
+  if (exam.maps) { c.globalAlpha = .6; c.drawImage(exam.maps.heat, 605, 5, photoW, photoH); c.globalAlpha = 1; }
+  c.fillStyle = "#11251b";
+  c.font = "700 44px Segoe UI, sans-serif";
+  c.fillText(exam.data.retake ? `Not sure (best guess ${nice(top.disease).toLowerCase()})` : nice(top.disease), 24, photoH + 66);
+  c.font = "26px Segoe UI, sans-serif";
+  c.fillText(`${nice(exam.crop)} leaf, ${pct(top.confidence)} confidence. Left: photo. Right: Grad-CAM.`, 24, photoH + 108);
+  c.fillStyle = "#566a5e";
+  c.fillText("KrishiNetra student demo. Not a diagnosis; confirm with an agriculture officer.", 24, photoH + 146);
+  const link = document.createElement("a");
+  link.download = `krishinetra_${exam.crop}_${top.disease}.png`;
+  link.href = card.toDataURL("image/png");
+  link.click();
+}
+
+function showGallery() {
+  const seen = {};
+  const ranked = samples.filter((s) => s.crop === crop())
+    .sort((a, b) => a.id.localeCompare(b.id))
+    .map((s) => ({ s, n: (seen[s.disease] = (seen[s.disease] || 0) + 1) }))
+    .sort((a, b) => a.n - b.n);               // one of each disease first
+  $("gallery").replaceChildren(...ranked.map(({ s }, i) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.setAttribute("aria-label", `Sample ${crop()} photo ${i + 1}`);
+    const img = new Image();
+    img.src = `/sample/${s.id}?thumb`; img.alt = "";
+    button.append(img);
+    button.addEventListener("click", async () => {
+      const response = await fetch(`/sample/${s.id}`);
+      examine(await response.blob(), s.disease);
+    });
+    return button;
+  }));
+  $("samples-block").hidden = !ranked.length;
+}
+
+for (const id of ["file", "camera"]) {
+  $(id).addEventListener("change", () => { if ($(id).files[0]) examine($(id).files[0]); $(id).value = ""; });
+}
+document.querySelectorAll("[data-pick]").forEach((b) => b.addEventListener("click", () => $(b.dataset.pick).click()));
+document.querySelectorAll("[data-mode]").forEach((b) => b.addEventListener("click", () => {
+  if (current?.data) setMode(b.dataset.mode);
+}));
+document.querySelectorAll("input[name=crop]").forEach((r) => r.addEventListener("change", () => {
+  showGallery();
+  if (!$("exam").hidden && current) examine(current.blob); // a sample's label belongs to its own crop
+}));
+$("strength").addEventListener("input", draw);
+$("brand").addEventListener("click", showHome);
+$("back").addEventListener("click", showHome);
+$("save").addEventListener("click", saveImage);
+$("cover-hot").addEventListener("click", () => current?.data && coverAt(current.data.explain.peak || [.5, .5]));
+
+const position = (event) => {
+  const box = view.getBoundingClientRect();
+  return [(event.clientX - box.left) / box.width, (event.clientY - box.top) / box.height].map((v) => Math.min(1, Math.max(0, v)));
+};
+view.addEventListener("pointerdown", (event) => {
+  if (!current?.data) return;
+  if (current.mode === "cover") return coverAt(position(event));
+  if (current.mode !== "compare") return;
+  view.setPointerCapture(event.pointerId);
+  current.split = position(event)[0]; draw();
+});
+view.addEventListener("pointermove", (event) => {
+  if (current?.mode === "compare" && view.hasPointerCapture(event.pointerId)) { current.split = position(event)[0]; draw(); }
+});
+view.addEventListener("keydown", (event) => {
+  if (current?.mode !== "compare" || !["ArrowLeft", "ArrowRight"].includes(event.key)) return;
+  current.split = Math.min(1, Math.max(0, current.split + (event.key === "ArrowLeft" ? -.05 : .05))); draw();
+});
+addEventListener("resize", fit);
+addEventListener("dragover", (e) => { e.preventDefault(); $("drop").classList.add("over"); });
+addEventListener("dragleave", () => $("drop").classList.remove("over"));
+addEventListener("drop", (e) => {
+  e.preventDefault();
+  $("drop").classList.remove("over");
+  if (e.dataTransfer.files[0]) examine(e.dataTransfer.files[0]);
+});
+addEventListener("paste", (e) => {
+  const file = [...e.clipboardData.files].find((f) => f.type.startsWith("image/"));
+  if (file) examine(file);
+});
+
+addEventListener("hashchange", syncCharts);
+$("charts-toggle").addEventListener("click", () => {
+  if (location.hash === "#charts") closeCharts(); else location.hash = "charts";
+});
+fetch("/charts").then((r) => r.json()).then((list) => {
+  $("charts").replaceChildren(...list.map(({ name, title }) => {
+    const link = document.createElement("a");
+    link.href = `/chart/${name}`; link.target = "_blank"; link.rel = "noopener";
+    const img = new Image();
+    img.src = link.href; img.alt = title;
+    link.append(img);
+    return link;
+  }));
+  $("charts-toggle").hidden = !list.length;
+  if (list.length) syncCharts();
+});
+fetch("/samples").then((r) => r.json()).then((list) => { samples = list; showGallery(); });
+</script>
+</body>
+</html>

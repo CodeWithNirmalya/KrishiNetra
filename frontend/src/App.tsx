@@ -1,11 +1,29 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { AppShell } from './components/layout/AppShell';
-import { OfficerLoginPage } from './pages/OfficerLoginPage';
-import { OfficerDashboardPage } from './pages/OfficerDashboardPage';
-import { OutbreakMapPage } from './pages/OutbreakMapPage';
-import { AlertsRiskPage } from './pages/AlertsRiskPage';
+
+const OfficerLoginPage = lazy(() =>
+  import('./pages/OfficerLoginPage').then((module) => ({ default: module.OfficerLoginPage }))
+);
+const OfficerDashboardPage = lazy(() =>
+  import('./pages/OfficerDashboardPage').then((module) => ({ default: module.OfficerDashboardPage }))
+);
+const OutbreakMapPage = lazy(() =>
+  import('./pages/OutbreakMapPage').then((module) => ({ default: module.OutbreakMapPage }))
+);
+const AlertsRiskPage = lazy(() =>
+  import('./pages/AlertsRiskPage').then((module) => ({ default: module.AlertsRiskPage }))
+);
+const FarmerPwaPage = lazy(() =>
+  import('./pages/FarmerPwaPage').then((module) => ({ default: module.default }))
+);
+
+const PageLoading: React.FC = () => (
+  <div className="flex min-h-48 items-center justify-center text-sm text-emerald-200/70" role="status">
+    Loading page...
+  </div>
+);
 
 class ErrorBoundary extends React.Component<
   { children: React.ReactNode },
@@ -38,19 +56,31 @@ class ErrorBoundary extends React.Component<
 const AppRoutes: React.FC = () => {
   const { isAuthenticated } = useAuth();
 
-  if (!isAuthenticated) {
-    return <OfficerLoginPage />;
-  }
-
   return (
-    <AppShell>
+    <Suspense fallback={<PageLoading />}>
       <Routes>
-        <Route path="/dashboard" element={<OfficerDashboardPage />} />
-        <Route path="/map" element={<OutbreakMapPage />} />
-        <Route path="/alerts-risk" element={<AlertsRiskPage />} />
-        <Route path="*" element={<Navigate to="/dashboard" replace />} />
+        <Route path="/" element={<FarmerPwaPage />} />
+        <Route path="/farmer/*" element={<FarmerPwaPage />} />
+        <Route
+          path="/officer"
+          element={isAuthenticated ? <Navigate to="/dashboard" replace /> : <OfficerLoginPage />}
+        />
+        <Route path="/officer/*" element={<Navigate to={isAuthenticated ? '/dashboard' : '/officer'} replace />} />
+        <Route
+          path="/dashboard"
+          element={isAuthenticated ? <AppShell><OfficerDashboardPage /></AppShell> : <Navigate to="/officer" replace />}
+        />
+        <Route
+          path="/map"
+          element={isAuthenticated ? <AppShell><OutbreakMapPage /></AppShell> : <Navigate to="/officer" replace />}
+        />
+        <Route
+          path="/alerts-risk"
+          element={isAuthenticated ? <AppShell><AlertsRiskPage /></AppShell> : <Navigate to="/officer" replace />}
+        />
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
-    </AppShell>
+    </Suspense>
   );
 };
 

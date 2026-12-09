@@ -1,0 +1,17 @@
+{
+  "name": "KrishiNetra Farmer",
+  "short_name": "KrishiNetra",
+  "description": "Crop disease diagnosis and verified outbreak alerts",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#04120D",
+  "theme_color": "#04120D",
+  "icons": [
+    {
+      "src": "/images/krishinetra-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

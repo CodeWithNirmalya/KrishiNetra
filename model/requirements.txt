@@ -1,0 +1,14 @@
+# Install torch/torchvision from the CUDA index first:
+#   pip install torch torchvision --index-url https://download.pytorch.org/whl/cu128
+torch
+torchvision
+onnx
+onnxruntime
+numpy
+pillow
+scikit-learn
+grad-cam
+opencv-python-headless
+matplotlib
+ruff
+py7zr

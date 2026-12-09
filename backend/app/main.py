@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from . import ml_adapter, models
 from .db import Base, engine, get_db
 from .privacy import snap
-from .auth import make_token, check_login
+from .auth import AuthenticationConfigurationError, make_token, check_login
 
 ADVICE = json.load(open(os.path.join(os.path.dirname(__file__), "..", "data", "advice.json")))
 UPLOADS = os.getenv("UPLOAD_DIR", "uploads")
@@ -61,6 +61,40 @@ def register_device(b: DeviceIn, db: Session = Depends(get_db)):
     db.add(d); db.commit()
     return DeviceOut(device_id=d.id, cell=cell)
 
+@app.get("/api/v1/devices/{device_id}/diagnoses", tags=["devices"])
+def get_device_diagnoses(
+    device_id: str,
+    limit: int = 20,
+    db: Session = Depends(get_db)
+):
+    if not 1 <= limit <= 100:
+        raise HTTPException(422, "Limit must be between 1 and 100")
+
+    if not db.get(models.Device, device_id):
+        raise HTTPException(404, "Device not found")
+
+    detections = (
+        db.query(models.Detection)
+        .filter_by(device_id=device_id, consent=True)
+        .order_by(models.Detection.created_at.desc())
+        .limit(limit)
+        .all()
+    )
+
+    return [
+        {
+            "id": d.id,
+            "crop": d.crop,
+            "disease": d.disease,
+            "confidence": d.confidence,
+            "severity": d.severity,
+            "consent": d.consent,
+            "simulated": d.simulated,
+            "created_at": d.created_at.isoformat(),
+        }
+        for d in detections
+    ]
+
 @app.post("/api/v1/diagnose", response_model=DiagnoseOut, tags=["diagnose"])
 async def diagnose(image: UploadFile = File(...), crop: str = Form(...), consent: bool = Form(False),
                    device_id: str | None = Form(None), lat: float | None = Form(None), lon: float | None = Form(None),
@@ -70,7 +104,7 @@ async def diagnose(image: UploadFile = File(...), crop: str = Form(...), consent
     if not (image.content_type or "").startswith("image/"): raise HTTPException(415, "Upload an image file")
     try: label, conf, sev, heat = ml_adapter.predict(raw, crop)
     except Exception: raise HTTPException(422, "Could not read the image. Please retake the photo.")
-    ver, thr = ml_adapter.model_version(), float(os.getenv("CONF_THRESHOLD", "0.60"))
+    ver, thr = ml_adapter.model_version(), ml_adapter.confidence_threshold()
     if conf < thr:
         return DiagnoseOut(retake=True, crop=crop, confidence=conf, model=ver,
                            message="Not sure about this photo. Please retake: one leaf, close up, good light, plain background.")
@@ -111,7 +145,11 @@ def delete_my_data(device_id: str, db: Session = Depends(get_db)):
 
 @app.post("/api/v1/officer/login", response_model=TokenOut, tags=["officer"])
 def officer_login(b: LoginIn):
-    if not check_login(b.username, b.password): raise HTTPException(401, "Wrong username or password")
-    return TokenOut(access_token=make_token(b.username))
+    try:
+        if not check_login(b.username, b.password):
+            raise HTTPException(401, "Wrong username or password")
+        return TokenOut(access_token=make_token(b.username))
+    except AuthenticationConfigurationError:
+        raise HTTPException(503, "Officer authentication is not configured")
 
 app.include_router(create_w3_router(), prefix="/api/v1")
