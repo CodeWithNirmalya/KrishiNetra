@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
   AlertCircle,
@@ -62,15 +63,21 @@ export const OfficerLoginPage: React.FC = () => {
 
       {/* Minimal Top Branding */}
       <header className="relative z-10 mx-auto flex w-full max-w-6xl items-center justify-between">
-        <div className="flex items-center gap-2.5">
+        <Link to="/" className="flex items-center gap-2.5 transition hover:opacity-90">
           <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-emerald-400/30 bg-emerald-500/15 shadow-emerald-glow">
             <Sprout className="h-5 w-5 text-emerald-400" />
           </div>
           <div>
             <span className="font-display text-base font-bold text-emerald-50">KrishiNetra</span>
           </div>
-        </div>
+        </Link>
         <div className="flex items-center gap-2">
+          <Link
+            to="/farmer"
+            className="rounded-full border border-emerald-300/20 bg-[#071A13]/80 px-3 py-1 font-mono text-[11px] text-emerald-200/80 transition hover:border-emerald-400/50"
+          >
+            Farmer App
+          </Link>
           <button
             type="button"
             onClick={toggleBackdropMode}

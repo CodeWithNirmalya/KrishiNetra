@@ -314,7 +314,10 @@ function App() {
               )}
               <button className="primary-button" type="submit">{authMode === 'login' ? t('auth.login') : t('auth.create')}</button>
             </form>
-            <Link to="/officer" className="officer-link">{t('nav.officerLogin')}</Link>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '8px' }}>
+              <Link to="/" className="officer-link">← {t('nav.home')}</Link>
+              <Link to="/officer" className="officer-link">{t('nav.officerLogin')}</Link>
+            </div>
           </div>
         </main>
       </div>
@@ -328,7 +331,10 @@ function App() {
           <span className="brand-mark" aria-hidden="true">K</span><span>KrishiNetra</span>
         </button>
         <span className={online ? 'network online' : 'network offline'}>{online ? t('offline.online') : t('offline.offline')}</span>
-        <Link to="/officer" className="officer-link">{t('nav.officerLogin')}</Link>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <Link to="/" className="officer-link">{t('nav.home')}</Link>
+          <Link to="/officer" className="officer-link">{t('nav.officerLogin')}</Link>
+        </div>
       </header>
       {!online && <div className="offline-banner" role="status">{t('offline.banner')}</div>}
       {updateAvailable && <div className="update-banner" role="status"><span>{t('pwa.update')}</span><button onClick={() => window.location.reload()}>{t('pwa.refresh')}</button></div>}

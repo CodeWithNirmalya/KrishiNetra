@@ -18,6 +18,9 @@ const AlertsRiskPage = lazy(() =>
 const FarmerPwaPage = lazy(() =>
   import('./pages/FarmerPwaPage').then((module) => ({ default: module.default }))
 );
+const LandingPage = lazy(() =>
+  import('./pages/LandingPage').then((module) => ({ default: module.LandingPage }))
+);
 
 const PageLoading: React.FC = () => (
   <div className="flex min-h-48 items-center justify-center text-sm text-emerald-200/70" role="status">
@@ -59,7 +62,7 @@ const AppRoutes: React.FC = () => {
   return (
     <Suspense fallback={<PageLoading />}>
       <Routes>
-        <Route path="/" element={<FarmerPwaPage />} />
+        <Route path="/" element={<LandingPage />} />
         <Route path="/farmer/*" element={<FarmerPwaPage />} />
         <Route
           path="/officer"

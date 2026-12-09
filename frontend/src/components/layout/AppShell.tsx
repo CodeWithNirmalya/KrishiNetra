@@ -1,5 +1,5 @@
 import React from 'react';
-import { NavLink, useLocation } from 'react-router-dom';
+import { Link, NavLink, useLocation } from 'react-router-dom';
 import { motion, useScroll } from 'framer-motion';
 import {
   BellRing,
@@ -76,7 +76,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           />
           <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-3 sm:px-6">
           {/* Brand */}
-          <div className="flex items-center gap-3">
+          <Link to="/" className="flex items-center gap-3 transition hover:opacity-90">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-emerald-400/30 bg-emerald-500/15 shadow-emerald-glow">
               <Sprout className="h-5 w-5 text-emerald-400" />
             </div>
@@ -88,7 +88,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               </div>
               <p className="text-[11px] text-emerald-200/60">Outbreak Verification &amp; Alert Command</p>
             </div>
-          </div>
+          </Link>
 
           {/* Navigation Tabs with Sliding layoutId Pill */}
           <nav className="flex items-center gap-1 rounded-xl border border-emerald-300/10 bg-[#04120D]/80 p-1">
