@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState } from 'react';
 import { AuthMode, VillagePreset } from '../api/types';
 import { loginOfficer } from '../api/client';
-import { mockStore, VILLAGE_PRESETS } from '../api/mockData';
+import { VILLAGE_PRESETS } from '../api/villages';
 
 interface AuthContextValue {
   mode: AuthMode;
@@ -10,9 +10,7 @@ interface AuthContextValue {
   selectedVillage: VillagePreset;
   setSelectedVillage: (v: VillagePreset) => void;
   loginLive: (username: string, password: string) => Promise<void>;
-  enterDemoMode: () => void;
   logout: () => void;
-  isDemo: boolean;
   isAuthenticated: boolean;
   backdropMode: 'field' | 'radar';
   toggleBackdropMode: () => void;
@@ -44,18 +42,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setMode('live');
   };
 
-  const enterDemoMode = () => {
-    sessionStorage.removeItem(TOKEN_KEY);
-    sessionStorage.removeItem(USER_KEY);
-    setToken(null);
-    setOfficerName('Demo Officer');
-    setMode('demo');
-  };
-
   const logout = () => {
     sessionStorage.removeItem(TOKEN_KEY);
     sessionStorage.removeItem(USER_KEY);
-    mockStore.resetDemo();
     setToken(null);
     setOfficerName(null);
     setMode('unauthenticated');
@@ -70,10 +59,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         selectedVillage,
         setSelectedVillage,
         loginLive,
-        enterDemoMode,
         logout,
-        isDemo: mode === 'demo',
-        isAuthenticated: mode === 'live' || mode === 'demo',
+        isAuthenticated: mode === 'live',
         backdropMode,
         toggleBackdropMode,
       }}

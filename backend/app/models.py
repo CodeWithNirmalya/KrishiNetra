@@ -82,3 +82,18 @@ class Alert(Base):
     # Additional fields required by W3
     title: Mapped[str | None] = mapped_column(String(200), nullable=True)
     body: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+
+class User(Base):
+    """A farmer account, created with email and password or with Google. Each user owns one device row, which links their detections."""
+    __tablename__ = "users"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    google_sub: Mapped[str | None] = mapped_column(String(64), unique=True, index=True)
+    password_hash: Mapped[str | None] = mapped_column(String(200))
+    email: Mapped[str] = mapped_column(String(200), unique=True, index=True)
+    name: Mapped[str] = mapped_column(String(120))
+    picture: Mapped[str | None] = mapped_column(String(400))
+    device_id: Mapped[str | None] = mapped_column(String(36))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+    last_login_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)

@@ -1,10 +1,25 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import './FarmerPwaPage.css'
-import { fetchDiagnosisHistory, registerDevice } from '../api/client'
 import { diagnoseLeaf } from '../api/diagnosisApi'
+import {
+  fetchMyAlerts,
+  fetchMyDiagnoses,
+  isSignedOutError,
+  loginAccount,
+  readSession,
+  registerAccount,
+  saveSession,
+  setMyLocation,
+  signInWithGoogle,
+  watchMyAlerts,
+} from '../api/accountApi'
+import type { AccountSession, MyAlert } from '../api/accountApi'
 import type { DiagnosisHistory, DiagnosisResult } from '../api/types'
+import { VILLAGE_PRESETS, villageForCell } from '../api/villages'
+import GoogleSignIn from '../components/farmer/GoogleSignIn'
+import HeatMapOverlay from '../components/farmer/HeatMapOverlay'
 import {
   MAX_UPLOAD_IMAGE_BYTES,
   validateImageFile,
@@ -18,13 +33,6 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>
 }
 
-interface FarmerProfile {
-  name: string
-  village: string
-  crop: string
-  deviceRegistered: boolean
-}
-
 interface HistoryEntry {
   id: string
   crop: string
@@ -36,13 +44,12 @@ interface HistoryEntry {
   createdAt: string
 }
 
-const VILLAGES = [
-  { id: 'village-a', nameKey: 'privacy.villages.a' },
-  { id: 'village-b', nameKey: 'privacy.villages.b' },
-  { id: 'village-c', nameKey: 'privacy.villages.c' },
-]
 const SUPPORTED_CROPS = ['tomato', 'potato', 'paddy']
-const DEVICE_KEY = 'krishinetra_w2_device_id'
+/** Google sign-in shows only when the project has a Google client ID configured. */
+const googleEnabled = Boolean((import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined)?.trim())
+
+/** Per-account preferences kept in this browser. Sign-in itself is the server's session token, never these. */
+const prefKey = (name: 'history' | 'consent' | 'crop' | 'seen-alerts', userId: string) => `krishinetra-${name}-${userId}`
 
 function readJson<T>(key: string, fallback: T): T {
   try {
@@ -53,32 +60,50 @@ function readJson<T>(key: string, fallback: T): T {
   }
 }
 
+const diseaseText = (disease: string) => disease.replace('___', ' - ').replace(/_/g, ' ')
+
 function App() {
   const { t } = useTranslation()
-  const [view, setView] = useState<View>(() => localStorage.getItem('krishinetra-profile') ? 'home' : 'auth')
+  const [session, setSession] = useState<AccountSession | null>(() => readSession())
+  const [view, setView] = useState<View>(() => readSession() ? 'home' : 'auth')
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login')
   const [authName, setAuthName] = useState('')
-  const [profile, setProfile] = useState<FarmerProfile>(() => readJson<FarmerProfile>('krishinetra-profile', {
-    name: '', village: 'Demo Village A', crop: 'tomato', deviceRegistered: false,
-  }))
-  const [crop, setCrop] = useState(SUPPORTED_CROPS.includes(profile.crop) ? profile.crop : 'tomato')
-  const [consent, setConsent] = useState(() => localStorage.getItem('krishinetra-location-consent') === 'true')
-  const [selectedVillage, setSelectedVillage] = useState(() => localStorage.getItem('krishinetra-village') || VILLAGES[0].id)
-  const [deviceId, setDeviceId] = useState<string | null>(() => localStorage.getItem(DEVICE_KEY))
-  const [coordinates, setCoordinates] = useState<{ lat: number; lon: number } | null>(null)
+  const [authEmail, setAuthEmail] = useState('')
+  const [authPassword, setAuthPassword] = useState('')
+  const [authError, setAuthError] = useState('')
+  const [signingIn, setSigningIn] = useState(false)
+  const [crop, setCrop] = useState(() => {
+    const current = readSession()
+    const saved = current ? localStorage.getItem(prefKey('crop', current.user.id)) : null
+    return saved && SUPPORTED_CROPS.includes(saved) ? saved : 'tomato'
+  })
+  const [consent, setConsent] = useState(() => {
+    const current = readSession()
+    return current ? localStorage.getItem(prefKey('consent', current.user.id)) === 'true' : false
+  })
+  const [farmCell, setFarmCell] = useState<string | null>(null)
+  const [locating, setLocating] = useState(false)
   const [locationMessage, setLocationMessage] = useState('')
   const [photo, setPhoto] = useState<File | null>(null)
   const [previewUrl, setPreviewUrl] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const [result, setResult] = useState<DiagnosisResult | null>(null)
-  const [history, setHistory] = useState<HistoryEntry[]>(() => readJson<HistoryEntry[]>('krishinetra-history', []))
+  const [history, setHistory] = useState<HistoryEntry[]>(() => {
+    const current = readSession()
+    return current ? readJson<HistoryEntry[]>(prefKey('history', current.user.id), []) : []
+  })
   const [serverHistory, setServerHistory] = useState<DiagnosisHistory[]>([])
   const [serverHistoryError, setServerHistoryError] = useState('')
+  const [alerts, setAlerts] = useState<MyAlert[]>([])
+  const [seenAlerts, setSeenAlerts] = useState<number[]>(() => {
+    const current = readSession()
+    return current ? readJson<number[]>(prefKey('seen-alerts', current.user.id), []) : []
+  })
+  const [alertToast, setAlertToast] = useState<MyAlert | null>(null)
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null)
   const [updateAvailable, setUpdateAvailable] = useState(false)
   const [online, setOnline] = useState(navigator.onLine)
-  const [notificationsRead, setNotificationsRead] = useState(() => localStorage.getItem('krishinetra-notifications-read') === 'true')
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -107,37 +132,93 @@ function App() {
     if (previewUrl) URL.revokeObjectURL(previewUrl)
   }, [previewUrl])
 
-  useEffect(() => {
-    if (!deviceId) return
-    let active = true
-    fetchDiagnosisHistory(deviceId)
-      .then((rows) => {
-        if (!active) return
-        setServerHistory(rows)
-        setServerHistoryError('')
-      })
-      .catch((caught: unknown) => {
-        if (active) {
-          setServerHistoryError(caught instanceof Error ? caught.message : t('history.serverError'))
-        }
-      })
-    return () => { active = false }
-  }, [deviceId, t])
+  /** Clears everything that belongs to the signed-in farmer. */
+  const signOut = useCallback((message = '') => {
+    saveSession(null)
+    setSession(null)
+    setHistory([])
+    setServerHistory([])
+    setAlerts([])
+    setSeenAlerts([])
+    setFarmCell(null)
+    setAlertToast(null)
+    setConsent(false)
+    setLocationMessage('')
+    setAuthError(message)
+    setView('auth')
+  }, [])
 
-  const persistProfile = (nextProfile: FarmerProfile) => {
-    setProfile(nextProfile)
-    localStorage.setItem('krishinetra-profile', JSON.stringify(nextProfile))
+  const handleSessionError = useCallback((caught: unknown) => {
+    if (isSignedOutError(caught)) signOut(t('auth.expired'))
+  }, [signOut, t])
+
+  // Shared results, the saved farm location and current warnings all come from the account on the server.
+  useEffect(() => {
+    if (!session) return
+    let active = true
+    fetchMyDiagnoses(session.token)
+      .then((rows) => { if (active) { setServerHistory(rows); setServerHistoryError('') } })
+      .catch((caught: unknown) => {
+        if (!active) return
+        handleSessionError(caught)
+        setServerHistoryError(caught instanceof Error ? caught.message : t('history.serverError'))
+      })
+    fetchMyAlerts(session.token)
+      .then((data) => { if (active) { setAlerts(data.alerts); setFarmCell(data.cell) } })
+      .catch((caught: unknown) => { if (active) handleSessionError(caught) })
+    // The server pushes a warning the moment an officer confirms an outbreak near this farm.
+    const stop = watchMyAlerts(session.token, (alert) => {
+      setAlerts((current) => current.some((item) => item.cluster_id === alert.cluster_id) ? current : [alert, ...current])
+      setAlertToast(alert)
+    })
+    return () => { active = false; stop() }
+  }, [session, handleSessionError, t])
+
+  const unreadAlerts = alerts.filter((alert) => !seenAlerts.includes(alert.cluster_id)).length
+
+  /** Switches screens. Opening or leaving the alerts screen marks its warnings as read. */
+  const go = (next: View) => {
+    if ((next === 'notifications' || view === 'notifications') && session) {
+      const ids = alerts.map((alert) => alert.cluster_id)
+      setSeenAlerts(ids)
+      localStorage.setItem(prefKey('seen-alerts', session.user.id), JSON.stringify(ids))
+    }
+    setView(next)
   }
 
   const changeConsent = (nextConsent: boolean) => {
     setConsent(nextConsent)
-    localStorage.setItem('krishinetra-location-consent', String(nextConsent))
-    if (!nextConsent) {
-      setCoordinates(null)
-      setLocationMessage(t('privacy.locationDisabled'))
-    } else {
-      setLocationMessage(t('privacy.locationPrompt'))
+    if (session) localStorage.setItem(prefKey('consent', session.user.id), String(nextConsent))
+    setLocationMessage(nextConsent ? (farmCell ? '' : t('privacy.locationPrompt')) : t('privacy.locationDisabled'))
+  }
+
+  const chooseCrop = (nextCrop: string) => {
+    setCrop(nextCrop)
+    if (session) localStorage.setItem(prefKey('crop', session.user.id), nextCrop)
+  }
+
+  /** Saves the farm's rough location on the account; the server keeps only the ~1 km grid cell. */
+  const placeFarm = async (lat: number, lon: number) => {
+    if (!session) return
+    setLocating(true)
+    setLocationMessage('')
+    try {
+      const placed = await setMyLocation(session.token, lat, lon)
+      setFarmCell(placed.cell)
+      setLocationMessage(t('privacy.locationReady'))
+      const data = await fetchMyAlerts(session.token)
+      setAlerts(data.alerts)
+    } catch (caught) {
+      handleSessionError(caught)
+      setLocationMessage(caught instanceof Error ? caught.message : t('privacy.locationFailed'))
+    } finally {
+      setLocating(false)
     }
+  }
+
+  const chooseVillage = (id: string) => {
+    const village = VILLAGE_PRESETS.find((item) => item.id === id)
+    if (village) void placeFarm(village.lat, village.lon)
   }
 
   const requestLocation = () => {
@@ -146,48 +227,15 @@ function App() {
       setLocationMessage(t('privacy.locationUnsupported'))
       return
     }
-    setLoading(true)
+    setLocating(true)
     navigator.geolocation.getCurrentPosition(
-      async ({ coords }) => {
-        try {
-          let currentDeviceId = deviceId
-          if (currentDeviceId) {
-            try {
-              const rows = await fetchDiagnosisHistory(currentDeviceId)
-              setServerHistory(rows)
-            } catch (caught) {
-              if (!(caught instanceof Error && 'status' in caught && caught.status === 404)) {
-                throw caught
-              }
-              currentDeviceId = null
-            }
-          }
-          if (!currentDeviceId) {
-            const device = await registerDevice(undefined, coords.latitude, coords.longitude)
-            currentDeviceId = device.device_id
-            localStorage.setItem(DEVICE_KEY, currentDeviceId)
-            setDeviceId(currentDeviceId)
-          }
-          setCoordinates({ lat: coords.latitude, lon: coords.longitude })
-          setLocationMessage(t('privacy.locationReady'))
-        } catch (caught) {
-          setCoordinates(null)
-          setLocationMessage(caught instanceof Error ? caught.message : t('privacy.locationFailed'))
-        } finally {
-          setLoading(false)
-        }
-      },
+      ({ coords }) => { void placeFarm(coords.latitude, coords.longitude) },
       () => {
-        setLoading(false)
+        setLocating(false)
         setLocationMessage(t('privacy.locationDenied'))
       },
       { enableHighAccuracy: false, timeout: 15000 },
     )
-  }
-
-  const chooseVillage = (id: string) => {
-    setSelectedVillage(id)
-    localStorage.setItem('krishinetra-village', id)
   }
 
   const handleFile = async (file?: File) => {
@@ -220,26 +268,20 @@ function App() {
   }
 
   const submitDiagnosis = async () => {
-    if (!photo || loading) return
+    if (!photo || loading || !session) return
     if (!online) {
       setError(t('offline.diagnosis'))
       return
     }
-    if (consent && (!coordinates || !deviceId)) {
+    if (consent && !farmCell) {
       setError(t('privacy.locationRequired'))
       return
     }
     setLoading(true)
     setError('')
     try {
-      const response = await diagnoseLeaf({
-        image: photo,
-        crop,
-        consent,
-        deviceId: consent ? deviceId ?? undefined : undefined,
-        lat: consent ? coordinates?.lat : undefined,
-        lon: consent ? coordinates?.lon : undefined,
-      })
+      // The server takes the farm location from the account, so no coordinates are sent from here.
+      const response = await diagnoseLeaf({ image: photo, token: session.token, crop, consent })
       setResult(response)
       const entry: HistoryEntry = {
         id: typeof crypto.randomUUID === 'function'
@@ -255,10 +297,10 @@ function App() {
       }
       const nextHistory = [entry, ...history].slice(0, 50)
       setHistory(nextHistory)
-      localStorage.setItem('krishinetra-history', JSON.stringify(nextHistory))
-      if (response.stored && deviceId) {
+      localStorage.setItem(prefKey('history', session.user.id), JSON.stringify(nextHistory))
+      if (response.stored) {
         try {
-          setServerHistory(await fetchDiagnosisHistory(deviceId))
+          setServerHistory(await fetchMyDiagnoses(session.token))
           setServerHistoryError('')
         } catch (caught) {
           setServerHistoryError(caught instanceof Error ? caught.message : t('history.serverError'))
@@ -266,6 +308,7 @@ function App() {
       }
       setView('result')
     } catch (caught) {
+      handleSessionError(caught)
       setError(caught instanceof Error ? caught.message : t('errors.network'))
     } finally {
       setLoading(false)
@@ -287,34 +330,68 @@ function App() {
     setError('')
   }
 
-  const logout = () => {
-    localStorage.removeItem('krishinetra-profile')
-    setProfile({ name: '', village: 'Demo Village A', crop: 'tomato', deviceRegistered: false })
-    setView('auth')
+  const completeSignIn = (next: AccountSession) => {
+    const id = next.user.id
+    const savedCrop = localStorage.getItem(prefKey('crop', id))
+    saveSession(next)
+    setSession(next)
+    setHistory(readJson<HistoryEntry[]>(prefKey('history', id), []))
+    setSeenAlerts(readJson<number[]>(prefKey('seen-alerts', id), []))
+    setConsent(localStorage.getItem(prefKey('consent', id)) === 'true')
+    setCrop(savedCrop && SUPPORTED_CROPS.includes(savedCrop) ? savedCrop : 'tomato')
+    setAlerts([])
+    setFarmCell(null)
+    setAuthPassword('')
+    setView('home')
   }
 
-  if (view === 'auth') {
+  const signInWith = async (action: () => Promise<AccountSession>) => {
+    setAuthError('')
+    setSigningIn(true)
+    try {
+      completeSignIn(await action())
+    } catch (caught) {
+      setAuthError(caught instanceof Error ? caught.message : t('auth.failed'))
+    } finally {
+      setSigningIn(false)
+    }
+  }
+
+  const handleGoogle = useCallback((credential: string) => {
+    void signInWith(() => signInWithGoogle(credential))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  if (view === 'auth' || !session) {
     return (
       <div className="farmer-pwa app-shell auth-shell">
         <main className="auth-main">
           <div className="auth-brand"><span className="brand-mark">K</span><h1>KrishiNetra</h1></div>
           <div className="auth-card">
             <div className="segmented" aria-label={t('auth.mode')}>
-              <button className={authMode === 'login' ? 'active' : ''} onClick={() => setAuthMode('login')}>{t('auth.login')}</button>
-              <button className={authMode === 'register' ? 'active' : ''} onClick={() => setAuthMode('register')}>{t('auth.register')}</button>
+              <button className={authMode === 'login' ? 'active' : ''} onClick={() => { setAuthMode('login'); setAuthError('') }}>{t('auth.login')}</button>
+              <button className={authMode === 'register' ? 'active' : ''} onClick={() => { setAuthMode('register'); setAuthError('') }}>{t('auth.register')}</button>
             </div>
-            <form onSubmit={(event) => { event.preventDefault(); if (!authName.trim()) return; persistProfile({ name: authName.trim(), village: profile.village || 'Demo Village A', crop: 'tomato', deviceRegistered: false }); setView('home') }}>
+            <form onSubmit={(event) => {
+              event.preventDefault()
+              void signInWith(() => authMode === 'login'
+                ? loginAccount(authEmail, authPassword)
+                : registerAccount(authName, authEmail, authPassword))
+            }}>
               <h2>{authMode === 'login' ? t('auth.loginTitle') : t('auth.registerTitle')}</h2>
-              <p>{t('auth.localDemo')}</p>
-              <label><span>{t('profile.name')}</span><input value={authName} onChange={(event) => setAuthName(event.target.value)} required /></label>
+              <p>{t('auth.accountNote')}</p>
               {authMode === 'register' && (
-                <label><span>{t('profile.village')}</span><select onChange={(event) => setProfile({ ...profile, village: event.target.value })}>
-                  {VILLAGES.map((village) => <option key={village.id}>{t(village.nameKey)}</option>)}
-                </select></label>
+                <label><span>{t('profile.name')}</span><input value={authName} onChange={(event) => setAuthName(event.target.value)} required autoComplete="name" /></label>
               )}
-              <button className="primary-button" type="submit">{authMode === 'login' ? t('auth.login') : t('auth.create')}</button>
+              <label><span>{t('auth.email')}</span><input type="email" value={authEmail} onChange={(event) => setAuthEmail(event.target.value)} required autoComplete="email" /></label>
+              <label><span>{t('auth.password')}</span><input type="password" value={authPassword} onChange={(event) => setAuthPassword(event.target.value)} required minLength={authMode === 'register' ? 8 : undefined} autoComplete={authMode === 'login' ? 'current-password' : 'new-password'} /></label>
+              {authMode === 'register' && <p className="demo-note">{t('auth.passwordHint')}</p>}
+              {authError && <div className="error-box" role="alert">{authError}</div>}
+              <button className="primary-button" type="submit" disabled={signingIn}>{signingIn ? t('auth.wait') : authMode === 'login' ? t('auth.login') : t('auth.create')}</button>
             </form>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '8px' }}>
+            {googleEnabled && <p className="auth-or">{t('auth.or')}</p>}
+            <GoogleSignIn onCredential={handleGoogle} busy={signingIn} />
+            <div className="auth-links">
               <Link to="/" className="officer-link">← {t('nav.home')}</Link>
               <Link to="/officer" className="officer-link">{t('nav.officerLogin')}</Link>
             </div>
@@ -324,15 +401,35 @@ function App() {
     )
   }
 
+  const name = session.user.name
+  const village = villageForCell(farmCell)
+
+  /** Where the farm is: a test village or the phone's GPS. The server keeps only the ~1 km cell. */
+  const farmPicker = (
+    <div className="location-controls">
+      <label>
+        <span>{t('privacy.village')}</span>
+        <select value={village?.id ?? (farmCell ? 'gps' : '')} disabled={locating} onChange={(event) => chooseVillage(event.target.value)}>
+          {!farmCell && <option value="" disabled>{t('privacy.villageNone')}</option>}
+          {farmCell && !village && <option value="gps" disabled>{t('privacy.gpsCell')}</option>}
+          {VILLAGE_PRESETS.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+        </select>
+      </label>
+      <button className="secondary-button" type="button" onClick={requestLocation} disabled={locating}>{t('privacy.useLocation')}</button>
+      <p role="status">{locating ? t('privacy.saving') : locationMessage || (farmCell ? t('privacy.locationReady') : t('privacy.locationPrompt'))}</p>
+      <p className="demo-note">{t('privacy.villageDemo')}</p>
+    </div>
+  )
+
   return (
     <div className="farmer-pwa app-shell">
       <header className="topbar">
-        <button className="brand" onClick={() => setView('home')} aria-label={t('nav.home')}>
+        <button className="brand" onClick={() => go('home')} aria-label={t('nav.home')}>
           <span className="brand-mark" aria-hidden="true">K</span><span>KrishiNetra</span>
         </button>
         <span className={online ? 'network online' : 'network offline'}>{online ? t('offline.online') : t('offline.offline')}</span>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <Link to="/" className="officer-link">{t('nav.home')}</Link>
+        <div className="topbar-links">
+          <Link to="/" className="officer-link">{t('nav.homeLabel')}</Link>
           <Link to="/officer" className="officer-link">{t('nav.officerLogin')}</Link>
         </div>
       </header>
@@ -341,35 +438,21 @@ function App() {
       <main>
         {view === 'home' && (
           <section className="home-view">
-            <div className="welcome-row"><div><p className="eyebrow">{t('home.eyebrow')}</p><h1>{t('home.welcome', { name: profile.name })}</h1></div><button className="avatar" onClick={() => setView('profile')} aria-label={t('profile.title')}>{profile.name.slice(0, 1).toUpperCase() || 'F'}</button></div>
+            <div className="welcome-row"><div><p className="eyebrow">{t('home.eyebrow')}</p><h1>{t('home.welcome', { name })}</h1></div><button className="avatar" onClick={() => go('profile')} aria-label={t('profile.title')}>{name.slice(0, 1).toUpperCase() || 'F'}</button></div>
             <div className="hero-card">
               <p className="eyebrow">{t('home.title')}</p>
               <h2>{t('home.description')}</h2>
-              <button className="primary-button light" onClick={() => setView('capture')}>{t('home.scan')}</button>
+              <button className="primary-button light" onClick={() => go('capture')}>{t('home.scan')}</button>
             </div>
             <div className="dashboard-grid">
-              <button className="dashboard-card" onClick={() => setView('capture')}><span>1</span><strong>{t('dashboard.scan')}</strong></button>
-              <button className="dashboard-card" onClick={() => setView('history')}><span>{history.length}</span><strong>{t('dashboard.history')}</strong></button>
-              <button className="dashboard-card" onClick={() => setView('notifications')}><span>{notificationsRead ? 0 : 2}</span><strong>{t('dashboard.alerts')}</strong></button>
+              <button className="dashboard-card" onClick={() => go('capture')}><span aria-hidden="true">+</span><strong>{t('dashboard.scan')}</strong></button>
+              <button className="dashboard-card" onClick={() => go('history')}><span>{history.length}</span><strong>{t('dashboard.history')}</strong></button>
+              <button className="dashboard-card" onClick={() => go('notifications')}><span>{unreadAlerts}</span><strong>{t('dashboard.alerts')}</strong></button>
             </div>
             <div className="privacy-card">
               <h2>{t('privacy.title')}</h2><p>{t('privacy.description')}</p>
+              {farmPicker}
               <label className="toggle-row"><input type="checkbox" checked={consent} onChange={(event) => changeConsent(event.target.checked)} /><span>{t('privacy.consent')}</span></label>
-              {consent && (
-                <div className="location-controls">
-                  <button className="secondary-button" type="button" onClick={requestLocation} disabled={loading}>
-                    {t('privacy.useLocation')}
-                  </button>
-                  <p role="status">{locationMessage || t('privacy.locationPrompt')}</p>
-                </div>
-              )}
-              <label>
-                <span>{t('privacy.village')}</span>
-                <select value={selectedVillage} onChange={(event) => chooseVillage(event.target.value)}>
-                  {VILLAGES.map((village) => <option key={village.id} value={village.id}>{t(village.nameKey)}</option>)}
-                </select>
-              </label>
-              <p className="demo-note">{t('privacy.villageDemo')}</p>
             </div>
             {installPrompt && <button className="install-button" onClick={install}>{t('pwa.install')}</button>}
             {!installPrompt && <p className="install-help">{t('pwa.installHelp')}</p>}
@@ -379,10 +462,10 @@ function App() {
         {view === 'capture' && (
           <section className="capture-view" aria-labelledby="capture-title">
             <h1 id="capture-title">{t('capture.title')}</h1><p>{t('capture.instructions')}</p>
-            <label className="crop-field"><span>{t('capture.crop')}</span><select value={crop} onChange={(event) => setCrop(event.target.value)}>
-              <option value="tomato">{t('capture.crops.tomato')}</option><option value="potato">{t('capture.crops.potato')}</option><option value="paddy">{t('capture.crops.paddy')}</option>
+            <label className="crop-field"><span>{t('capture.crop')}</span><select value={crop} onChange={(event) => chooseCrop(event.target.value)}>
+              {SUPPORTED_CROPS.map((item) => <option key={item} value={item}>{t(`capture.crops.${item}`)}</option>)}
             </select></label>
-            <input ref={fileInputRef} className="visually-hidden" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" onChange={(event) => {
+            <input ref={fileInputRef} className="visually-hidden" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" tabIndex={-1} onChange={(event) => {
               const file = event.target.files?.[0]
               event.target.value = ''
               void handleFile(file)
@@ -392,8 +475,9 @@ function App() {
             ) : (
               <div className="preview-card"><img src={previewUrl} alt={t('capture.previewAlt')} /><div className="preview-actions"><button className="secondary-button" onClick={() => fileInputRef.current?.click()}>{t('capture.replace')}</button><button className="text-button" onClick={() => { setPhoto(null); setPreviewUrl('') }}>{t('capture.remove')}</button></div></div>
             )}
+            <p className="demo-note">{consent ? (farmCell ? t('capture.sharingOn') : t('privacy.locationRequired')) : t('capture.sharingOff')}</p>
             {error && <div className="error-box" role="alert">{error}</div>}
-            {loading && <p className="status" role="status">{t('capture.processing')}</p>}
+            {loading && <p className="status" role="status">{photo ? t('capture.analyzing') : t('capture.processing')}</p>}
             <button className="primary-button" disabled={!photo || loading || !online} onClick={() => void submitDiagnosis()}>{loading ? t('capture.analyzing') : error ? t('capture.retry') : t('capture.submit')}</button>
           </section>
         )}
@@ -405,11 +489,11 @@ function App() {
               {(result.disease_name || result.disease) && <div className="diagnosis-card"><p className="eyebrow">{t('result.disease')}</p><h2>{result.disease_name || result.disease}</h2></div>}
               {typeof result.confidence === 'number' && <p className="confidence"><strong>{t('result.confidence')}: {(result.confidence * 100).toFixed(1)}%</strong><span>{t('result.confidenceNote')}</span></p>}
               {result.severity_pct !== null && <p><strong>{t('result.severity')}:</strong> {Math.round(result.severity_pct)}%</p>}
-              {result.heatmap_b64 && <figure><img src={`data:image/png;base64,${result.heatmap_b64}`} alt={t('result.heatmapAlt')} /><figcaption>{t('result.heatmapFallback')}</figcaption></figure>}
+              {result.heatmap_b64 && previewUrl && <HeatMapOverlay photoUrl={previewUrl} heatmapB64={result.heatmap_b64} alt={t('result.heatmapAlt')} />}
               {result.advice.length > 0 && <div className="advice-card"><h2>{t('result.advice')}</h2><ul>{result.advice.map((item, index) => <li key={`${index}-${item}`}>{item}</li>)}</ul></div>}
               <p className="advisory">{result.disclaimer || t('result.advisory')}</p>
               <p className="status">{result.stored ? t('result.shared') : t('result.notShared')}</p>
-              <div className="result-actions"><button className="primary-button" onClick={resetCapture}>{t('result.scanAnother')}</button><button className="secondary-button" onClick={() => setView('history')}>{t('dashboard.history')}</button></div>
+              <div className="result-actions"><button className="primary-button" onClick={resetCapture}>{t('result.scanAnother')}</button><button className="secondary-button" onClick={() => go('history')}>{t('dashboard.history')}</button></div>
             </>}
           </section>
         )}
@@ -419,37 +503,81 @@ function App() {
             <h1>{t('history.title')}</h1>
             <h2>{t('history.localTitle')}</h2>
             <p className="demo-note">{t('history.localNote')}</p>
-            {history.length === 0 ? <div className="empty-card"><p>{t('history.empty')}</p><button className="primary-button" onClick={resetCapture}>{t('history.start')}</button></div> : <div className="history-list">{history.map((entry) => <article className="history-card" key={entry.id}><div><small>{new Date(entry.createdAt).toLocaleString()}</small><h2>{entry.disease || t('history.uncertain')}</h2><p>{t('history.crop')}: {entry.crop}</p></div>{typeof entry.confidence === 'number' && <strong>{Math.round(entry.confidence * 100)}%</strong>}</article>)}</div>}
+            {history.length === 0 ? <div className="empty-card"><p>{t('history.empty')}</p><button className="primary-button" onClick={resetCapture}>{t('history.start')}</button></div> : <div className="history-list">{history.map((entry) => <article className="history-card" key={entry.id}><div><small>{new Date(entry.createdAt).toLocaleString()}</small><h2>{entry.retake ? t('history.uncertain') : entry.disease || t('history.uncertain')}</h2><p>{t('history.crop')}: {entry.crop}</p></div>{typeof entry.confidence === 'number' && !entry.retake && <strong>{Math.round(entry.confidence * 100)}%</strong>}</article>)}</div>}
             <h2>{t('history.serverTitle')}</h2>
             <p className="demo-note">{t('history.serverNote')}</p>
             {serverHistoryError && <p className="error-box" role="alert">{t('history.serverError')}: {serverHistoryError}</p>}
-            {serverHistory.length === 0 ? <p>{t('history.serverEmpty')}</p> : <div className="history-list">{serverHistory.map((entry) => <article className="history-card" key={entry.id}><div><small>{new Date(entry.created_at).toLocaleString()}</small><h2>{entry.disease.replace('___', ' - ').replace(/_/g, ' ')}</h2><p>{t('history.crop')}: {entry.crop}</p></div><strong>{Math.round(entry.confidence * 100)}%</strong></article>)}</div>}
+            {serverHistory.length === 0 ? <p>{t('history.serverEmpty')}</p> : <div className="history-list">{serverHistory.map((entry) => <article className="history-card" key={entry.id}><div><small>{new Date(entry.created_at).toLocaleString()}</small><h2>{diseaseText(entry.disease)}</h2><p>{t('history.crop')}: {entry.crop}</p></div><strong>{Math.round(entry.confidence * 100)}%</strong></article>)}</div>}
           </section>
         )}
 
         {view === 'notifications' && (
-          <section><h1>{t('notifications.title')}</h1><p className="demo-note">{t('notifications.localOnly')}</p><button className="secondary-button" onClick={() => { setNotificationsRead(true); localStorage.setItem('krishinetra-notifications-read', 'true') }}>{t('notifications.markRead')}</button><div className="notification-list">
-            <article className="notification-card"><span aria-hidden="true">i</span><div><h2>{t('notifications.advisoryTitle')}</h2><p>{t('notifications.advisoryBody')}</p><small>{t('notifications.demo')}</small></div></article>
-            <article className="notification-card"><span aria-hidden="true">!</span><div><h2>{t('notifications.weatherTitle')}</h2><p>{t('notifications.weatherBody')}</p><small>{t('notifications.demo')}</small></div></article>
-          </div></section>
+          <section>
+            <h1>{t('notifications.title')}</h1>
+            <p className="demo-note">{t('notifications.liveNote')}</p>
+            {!farmCell && (
+              <div className="privacy-card">
+                <h2>{t('notifications.setLocation')}</h2>
+                {farmPicker}
+              </div>
+            )}
+            {alerts.length === 0 ? (
+              <div className="empty-card"><p>{farmCell ? t('notifications.none') : t('notifications.noneYet')}</p></div>
+            ) : (
+              <div className="notification-list">
+                {alerts.map((alert) => (
+                  <article className="notification-card" key={alert.cluster_id}>
+                    <span aria-hidden="true">!</span>
+                    <div>
+                      <h2>{diseaseText(alert.disease)}</h2>
+                      <p>{alert.message}</p>
+                      <small>{t('notifications.distance', { km: alert.distance_km })}{alert.confirmed_at ? ` · ${new Date(alert.confirmed_at).toLocaleString()}` : ''}</small>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
         )}
 
         {view === 'profile' && (
-          <section><h1>{t('profile.title')}</h1><form className="profile-card" onSubmit={(event) => { event.preventDefault(); persistProfile({ ...profile, crop }); setView('home') }}>
-            <label><span>{t('profile.name')}</span><input value={profile.name} onChange={(event) => setProfile({ ...profile, name: event.target.value })} required /></label>
-            <label><span>{t('profile.village')}</span><select value={profile.village} onChange={(event) => setProfile({ ...profile, village: event.target.value })}>{VILLAGES.map((village) => <option key={village.id}>{t(village.nameKey)}</option>)}</select></label>
-            <label><span>{t('profile.crop')}</span><select value={SUPPORTED_CROPS.includes(profile.crop) ? profile.crop : 'tomato'} onChange={(event) => { setProfile({ ...profile, crop: event.target.value }); setCrop(event.target.value) }}><option value="tomato">{t('capture.crops.tomato')}</option><option value="potato">{t('capture.crops.potato')}</option><option value="paddy">{t('capture.crops.paddy')}</option></select></label>
-            <div className="device-card"><h2>{t('profile.deviceTitle')}</h2><p>{deviceId ? t('profile.backendDeviceRegistered') : t('profile.backendDeviceNotRegistered')}</p>{deviceId && <p>{t('profile.deviceId')}: {deviceId}</p>}<p>{profile.deviceRegistered ? t('profile.deviceRegistered') : t('profile.deviceNotRegistered')}</p><button type="button" className="secondary-button" onClick={() => persistProfile({ ...profile, deviceRegistered: true })}>{t('profile.registerDevice')}</button></div>
-            <button className="primary-button" type="submit">{t('profile.save')}</button><button type="button" className="text-button logout" onClick={logout}>{t('profile.logout')}</button>
-          </form></section>
+          <section>
+            <h1>{t('profile.title')}</h1>
+            <div className="profile-card">
+              <div className="account-row">
+                {session.user.picture
+                  ? <img className="avatar" src={session.user.picture} alt="" referrerPolicy="no-referrer" />
+                  : <span className="avatar">{name.slice(0, 1).toUpperCase() || 'F'}</span>}
+                <div><strong>{name}</strong><p>{session.user.email}</p></div>
+              </div>
+              <label><span>{t('profile.crop')}</span><select value={crop} onChange={(event) => chooseCrop(event.target.value)}>
+                {SUPPORTED_CROPS.map((item) => <option key={item} value={item}>{t(`capture.crops.${item}`)}</option>)}
+              </select></label>
+              <div className="device-card">
+                <h2>{t('privacy.title')}</h2>
+                {farmPicker}
+                <label className="toggle-row"><input type="checkbox" checked={consent} onChange={(event) => changeConsent(event.target.checked)} /><span>{t('privacy.consent')}</span></label>
+              </div>
+              <button type="button" className="text-button logout" onClick={() => signOut()}>{t('profile.logout')}</button>
+            </div>
+          </section>
         )}
       </main>
+
+      {alertToast && (
+        <div className="live-toast" role="alert">
+          <strong>{t('notifications.toastTitle')}</strong>
+          <span>{diseaseText(alertToast.disease)} · {t('notifications.distance', { km: alertToast.distance_km })}</span>
+          <div><button className="primary-button" onClick={() => { setAlertToast(null); go('notifications') }}>{t('notifications.view')}</button><button className="text-button" onClick={() => setAlertToast(null)}>{t('notifications.dismiss')}</button></div>
+        </div>
+      )}
+
       <nav className="bottom-nav" aria-label={t('nav.main')}>
-        <button className={view === 'home' ? 'active' : ''} onClick={() => setView('home')}><span>⌂</span>{t('nav.homeLabel')}</button>
-        <button className={view === 'capture' ? 'active' : ''} onClick={() => setView('capture')}><span>+</span>{t('nav.scan')}</button>
-        <button className={view === 'history' ? 'active' : ''} onClick={() => setView('history')}><span>↶</span>{t('nav.history')}</button>
-        <button className={view === 'notifications' ? 'active' : ''} onClick={() => setView('notifications')}><span>!</span>{t('nav.alerts')}</button>
-        <button className={view === 'profile' ? 'active' : ''} onClick={() => setView('profile')}><span>●</span>{t('nav.profile')}</button>
+        <button className={view === 'home' ? 'active' : ''} onClick={() => go('home')}><span>⌂</span>{t('nav.homeLabel')}</button>
+        <button className={view === 'capture' || view === 'result' ? 'active' : ''} onClick={() => go('capture')}><span>+</span>{t('nav.scan')}</button>
+        <button className={view === 'history' ? 'active' : ''} onClick={() => go('history')}><span>↶</span>{t('nav.history')}</button>
+        <button className={view === 'notifications' ? 'active' : ''} onClick={() => go('notifications')}><span className={unreadAlerts > 0 ? 'has-unread' : undefined}>!</span>{t('nav.alerts')}</button>
+        <button className={view === 'profile' ? 'active' : ''} onClick={() => go('profile')}><span>●</span>{t('nav.profile')}</button>
       </nav>
     </div>
   )

@@ -7,8 +7,6 @@ import {
   CheckCircle2,
   Eye,
   EyeOff,
-  FlaskConical,
-  Info,
   KeyRound,
   Lock,
   Moon,
@@ -28,7 +26,7 @@ const WORKFLOW_STEPS = [
 ];
 
 export const OfficerLoginPage: React.FC = () => {
-  const { loginLive, enterDemoMode, backdropMode, toggleBackdropMode } = useAuth();
+  const { loginLive, backdropMode, toggleBackdropMode } = useAuth();
   const [username, setUsername] = useState('officer');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -49,7 +47,7 @@ export const OfficerLoginPage: React.FC = () => {
       const msg = err instanceof Error ? err.message : 'Unable to authenticate with backend.';
       setError(
         msg.includes('Failed to fetch') || msg.includes('500') || msg.includes('502')
-          ? 'FastAPI backend is not reachable right now. Start the backend or use Demo Officer below.'
+          ? 'FastAPI backend is not reachable right now. Check that it is running and try again.'
           : msg
       );
     } finally {
@@ -59,7 +57,7 @@ export const OfficerLoginPage: React.FC = () => {
 
   return (
     <div className="relative min-h-screen flex flex-col justify-between px-4 py-6 sm:px-6">
-      <AnimatedBackground isDemo={false} backdropMode={backdropMode} />
+      <AnimatedBackground backdropMode={backdropMode} />
 
       {/* Minimal Top Branding */}
       <header className="relative z-10 mx-auto flex w-full max-w-6xl items-center justify-between">
@@ -186,28 +184,6 @@ export const OfficerLoginPage: React.FC = () => {
             </button>
           </form>
 
-          {/* Divider */}
-          <div className="my-5 flex items-center gap-3">
-            <div className="h-px flex-1 bg-emerald-300/15" />
-            <span className="font-mono text-[10px] uppercase tracking-widest text-emerald-200/50">or</span>
-            <div className="h-px flex-1 bg-emerald-300/15" />
-          </div>
-
-          {/* Demo Officer Route */}
-          <button
-            type="button"
-            onClick={enterDemoMode}
-            className="flex w-full items-center justify-center gap-2 rounded-lg border border-amber-400/35 bg-amber-500/10 px-4 py-2.5 text-sm font-medium text-amber-200 transition hover:border-amber-400/60 hover:bg-amber-500/20"
-          >
-            <FlaskConical className="h-4 w-4 text-amber-400" />
-            <span>Continue with Demo Officer</span>
-          </button>
-
-          {/* Required note directly under Demo button */}
-          <p className="mt-2.5 flex items-center justify-center gap-1.5 text-xs text-amber-200/75">
-            <Info className="h-3.5 w-3.5 text-amber-400 shrink-0" />
-            <span>Demo mode uses simulated data</span>
-          </p>
         </motion.div>
       </main>
 

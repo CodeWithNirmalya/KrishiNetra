@@ -1,11 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 
-interface Scene3DBackgroundProps {
-  isDemo?: boolean;
-}
-
-export const Scene3DBackground: React.FC<Scene3DBackgroundProps> = ({ isDemo = false }) => {
+export const Scene3DBackground: React.FC = () => {
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -50,7 +46,7 @@ export const Scene3DBackground: React.FC<Scene3DBackgroundProps> = ({ isDemo = f
     pGeo.setAttribute('position', new THREE.BufferAttribute(pPositions, 3));
 
     const pMat = new THREE.PointsMaterial({
-      color: isDemo ? 0xfcd34d : 0xfef08a,
+      color: 0xfef08a,
       size: 0.11,
       transparent: true,
       opacity: 0.72,
@@ -119,7 +115,7 @@ export const Scene3DBackground: React.FC<Scene3DBackgroundProps> = ({ isDemo = f
         container.removeChild(renderer.domElement);
       }
     };
-  }, [isDemo]);
+  }, []);
 
   return <div ref={containerRef} className="pointer-events-none absolute inset-0 h-full w-full" />;
 };

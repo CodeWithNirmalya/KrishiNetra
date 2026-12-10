@@ -85,3 +85,39 @@ def require_officer(authorization: str = Header(default="")) -> str:
     ):
         raise HTTPException(401, "Officer login required")
     return subject
+
+
+def _signing_secret() -> str:
+    secret = _setting("JWT_SECRET", DEVELOPMENT_JWT_SECRET)
+    if len(secret) < MIN_JWT_SECRET_LENGTH:
+        raise AuthenticationConfigurationError("Authentication is not configured")
+    return secret
+
+
+def make_farmer_token(user_id: str) -> str:
+    return jwt.encode(
+        {"sub": user_id, "role": "farmer", "exp": int(time.time()) + 30 * 24 * 3600},
+        _signing_secret(),
+        "HS256",
+    )
+
+
+def farmer_id_from_header(authorization: str) -> str | None:
+    """User id from a farmer bearer token, or None when the header is missing, a different role, or invalid."""
+    scheme, _, token = authorization.partition(" ")
+    if scheme.lower() != "bearer" or not token:
+        return None
+    try:
+        claims = jwt.decode(token, _signing_secret(), algorithms=["HS256"], options={"require": ["exp"]})
+    except (jwt.PyJWTError, AuthenticationConfigurationError):
+        return None
+    sub = claims.get("sub")
+    return sub if claims.get("role") == "farmer" and isinstance(sub, str) and sub else None
+
+
+def require_farmer(authorization: str = Header(default="")) -> str:
+    """Dependency for signed-in farmer routes. Returns the user id."""
+    user_id = farmer_id_from_header(authorization)
+    if not user_id:
+        raise HTTPException(401, "Please sign in")
+    return user_id

@@ -305,6 +305,19 @@ The contract is **frozen as an OpenAPI file at the end of day 1**, so the fronte
 
 **Demo additions:** `POST /api/v1/devices` (random device ID + village), `POST /api/v1/officer/login`, `POST /api/v1/clusters/run` (clustering on demand).
 
+**Farmer accounts and live alerts** (`backend/app/accounts.py`):
+
+| Endpoint | Purpose |
+|---|---|
+| `POST /api/v1/auth/register`, `POST /api/v1/auth/login` | Farmer account with email and password; returns a farmer token |
+| `POST /api/v1/auth/google` | Optional Google sign-in (needs `GOOGLE_CLIENT_ID`) |
+| `GET /api/v1/me`, `GET /api/v1/me/diagnoses` | The signed-in farmer and the results they chose to share |
+| `PUT /api/v1/me/location` | Saves the farm's location; only the ~1 km grid cell is kept |
+| `GET /api/v1/me/alerts`, `GET /api/v1/me/alerts/stream` | Confirmed outbreaks within 5 km of the farm; the stream pushes a new one the moment an officer confirms it |
+| `GET /api/v1/clusters/stream` | Officer dashboard live updates when a cluster forms, grows or is decided |
+
+`POST /api/v1/diagnose` accepts the farmer token as `Authorization: Bearer …`; a shared result then uses the farm location saved on the account, and new cases are grouped into clusters straight away.
+
 ---
 
 ## 🔐 Database and Data Privacy
@@ -385,21 +398,29 @@ cd <REPOSITORY_DIRECTORY>
 
 **Environment variables:** not yet defined. Never commit real credentials; use `.env` files excluded by `.gitignore`.
 
-### Current W4 Farmer PWA
+### Running the whole app
 
-The farmer experience is part of the existing React application in `frontend/`; it does not have a separate root-level Vite project. From the repository root:
+One React app in `frontend/` serves everything: the landing page at `/`, the farmer app at `/farmer`, and the officer pages at `/officer`, `/dashboard`, `/map` and `/alerts-risk`.
 
 ```powershell
+# Backend (W2 + W3), from the repository root
+Set-Location backend
+python -m venv .venv; .\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+$env:APP_ENV = 'development'   # dev officer login officer / officer123; see backend/.env.example for the rest
+uvicorn app.main:app --port 8000
+
+# Frontend, in a second terminal
 Set-Location frontend
 npm ci
-npm run dev
+npm run dev                   # http://localhost:5173, proxies /api to port 8000
 ```
 
-The Vite development server proxies `/api` to the W2 service on `http://localhost:8000`. To use another backend origin, copy `frontend/.env.example` to `frontend/.env.local` and set `VITE_API_BASE_URL` to that origin. The farmer PWA is at `/`; the existing W5 Officer Dashboard remains at `/officer` and its existing dashboard routes.
+Optional settings: `GOOGLE_CLIENT_ID` (backend) and `VITE_GOOGLE_CLIENT_ID` (frontend `.env.local`) show the Google sign-in button; `W3_DEMO_MODE=1` lowers the outbreak threshold to 2 cases from 2 farmers, so a small test group can form a cluster. No simulated data is used anywhere in the app.
 
-The diagnosis flow uses W2 `POST /api/v1/diagnose` with multipart `image`, `crop`, and `consent`, plus `device_id`, `lat`, and `lon` only when location sharing is explicitly enabled. W2 snaps coordinates to a coarse cell before storage. Device registration and diagnosis history use the existing W2 endpoints. Server history contains only consented, located, non-healthy diagnoses; other diagnosis history is stored locally in the browser and is labelled as local demo data.
+**Farmer app.** Farmers register or log in with the backend (email and password, or Google). Each browser tab keeps its own session, so several farmers can be tested side by side. A farmer sets the farm location by picking a test village (Farmer A, Farmer B 2 km away, Farmer C 36 km away) or with GPS; the server keeps only the ~1 km cell. A diagnosis shows the disease, confidence, advice and the Grad-CAM heat-map over the farmer's photo. With sharing on, diseased results go to the outbreak engine.
 
-Farmer profile/login, demo-village selection, and sample notifications are local-only demo features. They are not W2 authentication, live alerts, or server-backed profile data. The PWA caches its app shell, but diagnosis requires a network connection. The W2 model adapter currently supplies neither severity nor Grad-CAM heatmaps; the UI renders those fields only if the service provides them.
+**Officer side.** Officers sign in with the W2 officer login. The dashboard updates live as farmers' scans form clusters. Confirming a cluster sends the warning at once to every farmer whose farm is within 5 km; it appears in their Alerts screen and as a notice if the app is open.
 
 ---
 

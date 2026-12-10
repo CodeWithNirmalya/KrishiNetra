@@ -3,12 +3,10 @@ import { motion, useScroll, useTransform } from 'framer-motion';
 import { Scene3DBackground } from './Scene3DBackground';
 
 interface AnimatedBackgroundProps {
-  isDemo?: boolean;
   backdropMode?: 'field' | 'radar';
 }
 
 export const AnimatedBackground: React.FC<AnimatedBackgroundProps> = ({
-  isDemo = false,
   backdropMode = 'field',
 }) => {
   const { scrollYProgress } = useScroll();
@@ -46,16 +44,14 @@ export const AnimatedBackground: React.FC<AnimatedBackgroundProps> = ({
       <motion.div
         style={{ y: glowY }}
         className={`absolute -top-36 left-1/2 h-[600px] w-[920px] -translate-x-1/2 rounded-full blur-[140px] transition-colors duration-700 ${
-          isDemo
-            ? 'bg-amber-500/15'
-            : backdropMode === 'field'
+          backdropMode === 'field'
             ? 'bg-emerald-400/14'
             : 'bg-emerald-500/12'
         }`}
       />
 
       {/* Layer 3: Real-time Three.js 3D Topographic Wireframe & Floating Spores */}
-      <Scene3DBackground isDemo={isDemo} />
+      <Scene3DBackground />
     </div>
   );
 };

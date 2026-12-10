@@ -107,7 +107,7 @@ main { padding-bottom: 100px; }
 .notification-card p { margin: 4px 0; }
 .notification-card small { color: #526258; }
 .profile-card { display: grid; gap: 14px; }
-.profile-card input { width: 100%; min-height: 48px; border: 1px solid #9cad9f; border-radius: 10px; padding: 8px 12px; }
+.profile-card input:not([type="checkbox"]) { width: 100%; min-height: 48px; border: 1px solid #9cad9f; border-radius: 10px; padding: 8px 12px; }
 .profile-card .logout { justify-self: start; }
 .officer-link { border-radius: 10px; padding: 10px 12px; color: #287a48; font-weight: 800; }
 .location-controls { display: grid; gap: 6px; margin: 10px 0; }
@@ -116,9 +116,45 @@ main { padding-bottom: 100px; }
 .advice-card li { margin: 6px 0; }
 @media (max-width: 520px) {
   .topbar { padding: 0 12px; }
-  main { padding: 16px 12px 32px; }
+  main { padding: 16px 12px calc(100px + env(safe-area-inset-bottom)); }
   .hero-card { min-height: 280px; border-radius: 18px; }
   .preview-actions, .result-actions { flex-direction: column; }
   .preview-actions button, .result-actions button { width: 100%; }
+}
+}
+
+/* Fixes and additions for the account-backed farmer app */
+@scope (.farmer-pwa) {
+/* Tailwind's reset (loaded for the officer pages) removes heading sizes; this page was written for browser defaults. */
+h1 { font-size: 28px; font-weight: 800; line-height: 1.15; margin: 0 0 8px; }
+h2 { font-size: 20px; font-weight: 800; line-height: 1.25; margin: 12px 0 6px; }
+p { line-height: 1.5; }
+/* The file input is opened by the big photo button; this class was used but never defined, so the raw input showed. */
+.visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.topbar-links { display: flex; align-items: center; gap: 4px; }
+.auth-or { margin: 14px 0 10px; text-align: center; color: #526258; font-size: 13px; font-weight: 700; }
+.google-signin { display: grid; justify-items: center; gap: 6px; }
+.google-busy { opacity: .5; pointer-events: none; }
+.auth-links { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; }
+.account-row { display: flex; align-items: center; gap: 12px; }
+.account-row img.avatar, .account-row span.avatar { display: grid; place-items: center; flex: 0 0 48px; object-fit: cover; }
+.account-row p { margin: 2px 0 0; color: #526258; }
+.device-card h2 { margin-top: 0; }
+.location-controls label > span { margin-top: 0; }
+.location-controls .secondary-button { justify-self: start; }
+.has-unread { position: relative; }
+.has-unread::after { content: ""; position: absolute; top: -2px; right: -8px; width: 9px; height: 9px; border-radius: 50%; background: #b42318; }
+.heatmap-figure canvas { display: block; width: 100%; max-height: 420px; object-fit: contain; border-radius: 12px; background: #edf2ec; }
+.heatmap-figure figcaption { display: grid; gap: 6px; margin-top: 8px; }
+.heatmap-toggle { margin-top: 0; min-height: 36px; }
+.heatmap-scale { display: flex; align-items: center; gap: 8px; color: #526258; font-size: 12px; font-weight: 700; }
+.heatmap-scale i { flex: 0 1 160px; height: 8px; border-radius: 4px; background: linear-gradient(90deg, #0000ff, #00ffff, #ffff00, #ff0000); }
+.heatmap-figure small { color: #526258; }
+.live-toast { position: fixed; z-index: 30; right: 16px; bottom: calc(84px + env(safe-area-inset-bottom)); max-width: 340px; display: grid; gap: 6px; padding: 16px; border-radius: 16px; background: white; border: 1px solid #ecdba6; border-left: 5px solid #b45309; box-shadow: 0 12px 36px rgba(30, 70, 45, .18); }
+.live-toast span { color: #526258; }
+.live-toast div { display: flex; gap: 8px; }
+@media (max-width: 520px) {
+  .live-toast { left: 12px; right: 12px; max-width: none; }
+  .topbar-links .officer-link { padding: 8px 6px; font-size: 13px; }
 }
 }

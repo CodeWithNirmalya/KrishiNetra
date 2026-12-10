@@ -1,14 +1,15 @@
 import os, json, uuid
 from api_w3 import create_w3_router
 from datetime import datetime
-from fastapi import FastAPI, Depends, UploadFile, File, Form, HTTPException
+from fastapi import FastAPI, Depends, UploadFile, File, Form, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from . import ml_adapter, models
-from .db import Base, engine, get_db
-from .privacy import snap
-from .auth import AuthenticationConfigurationError, make_token, check_login
+from .db import Base, engine, ensure_w3_schema, get_db
+from .privacy import centre, snap
+from .auth import AuthenticationConfigurationError, make_token, check_login, farmer_id_from_header
+from .accounts import router as accounts_router
 
 ADVICE = json.load(open(os.path.join(os.path.dirname(__file__), "..", "data", "advice.json")))
 UPLOADS = os.getenv("UPLOAD_DIR", "uploads")
@@ -19,7 +20,9 @@ app = FastAPI(title="KrishiNetra API", version="1.0.0", description="W2 - API an
 app.add_middleware(CORSMiddleware, allow_origins=os.getenv("CORS_ORIGINS", "*").split(","), allow_methods=["*"], allow_headers=["*"])
 
 @app.on_event("startup")
-def _init(): Base.metadata.create_all(engine)
+def _init():
+    Base.metadata.create_all(engine)
+    ensure_w3_schema()
 
 class DiagnoseOut(BaseModel):
     retake: bool
@@ -29,7 +32,7 @@ class DiagnoseOut(BaseModel):
     disease_name: str | None = None
     confidence: float
     severity_pct: float | None = None
-    heatmap_b64: str | None = Field(None, description="PNG, base64; null until W1 supplies Grad-CAM")
+    heatmap_b64: str | None = Field(None, description="Grad-CAM map: grey 224x224 PNG, base64. 255 = areas that decided the answer, 0 = no effect. Stretch it over the photo. Null for retakes or if unavailable.")
     advice: list[str] = []
     disclaimer: str = DISCLAIMER
     model: str
@@ -95,10 +98,19 @@ def get_device_diagnoses(
         for d in detections
     ]
 
+def _recluster(db: Session):
+    """Group new cases into clusters right away so officers see an outbreak as soon as it forms."""
+    try:
+        from outbreak.service import OutbreakService
+        from outbreak.sqlalchemy_repo import SQLAlchemyRepository
+        OutbreakService(SQLAlchemyRepository(db)).run_clustering()
+    except Exception:
+        db.rollback()
+
 @app.post("/api/v1/diagnose", response_model=DiagnoseOut, tags=["diagnose"])
 async def diagnose(image: UploadFile = File(...), crop: str = Form(...), consent: bool = Form(False),
                    device_id: str | None = Form(None), lat: float | None = Form(None), lon: float | None = Form(None),
-                   simulated: bool = Form(False), db: Session = Depends(get_db)):
+                   authorization: str = Header(default=""), db: Session = Depends(get_db)):
     raw = await image.read()
     if len(raw) > MAX_BYTES: raise HTTPException(413, "Image too large (max 8 MB)")
     if not (image.content_type or "").startswith("image/"): raise HTTPException(415, "Upload an image file")
@@ -110,16 +122,26 @@ async def diagnose(image: UploadFile = File(...), crop: str = Form(...), consent
                            message="Not sure about this photo. Please retake: one leaf, close up, good light, plain background.")
     info = ADVICE.get(label, ADVICE["default"])
     stored = False
-    if consent and lat is not None and lon is not None:  # only consented, located detections feed outbreak engine
+    uid = farmer_id_from_header(authorization)
+    account = db.get(models.User, uid) if uid else None
+    if account and account.device_id: device_id = account.device_id  # a signed-in farmer's detections belong to their account
+    device = db.get(models.Device, device_id) if device_id else None
+    if device is None: device_id = None
+    cell = None
+    if lat is not None and lon is not None:
         cell, clat, clon = snap(lat, lon)
-        if device_id and not db.get(models.Device, device_id): device_id = None
+    elif account and device and device.cell:  # no GPS sent: use the farm area saved on the account
+        cell = device.cell
+        clat, clon = centre(cell)
+    if consent and cell:  # only consented, located detections feed the outbreak engine
         if "healthy" not in label.lower():
             os.makedirs(UPLOADS, exist_ok=True)
             photo = os.path.join(UPLOADS, f"{uuid.uuid4().hex}.jpg")
             open(photo, "wb").write(raw)
             db.add(models.Detection(device_id=device_id, crop=crop, disease=label, confidence=conf, severity=sev, cell=cell,
-                                    cell_lat=clat, cell_lon=clon, consent=True, photo_path=photo, simulated=simulated))
+                                    cell_lat=clat, cell_lon=clon, consent=True, photo_path=photo))
             db.commit(); stored = True
+            _recluster(db)
     return DiagnoseOut(retake=False, crop=crop, disease=label, disease_name=info["name"], confidence=conf, severity_pct=sev,
                        heatmap_b64=heat, advice=info["advice"], model=ver, stored=stored)
 
@@ -153,3 +175,4 @@ def officer_login(b: LoginIn):
         raise HTTPException(503, "Officer authentication is not configured")
 
 app.include_router(create_w3_router(), prefix="/api/v1")
+app.include_router(accounts_router, prefix="/api/v1")

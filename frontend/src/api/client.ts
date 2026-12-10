@@ -2,12 +2,9 @@ import {
   AlertItem,
   Cluster,
   ClusterRunResult,
-  DeviceRegistration,
-  DiagnosisHistory,
   RiskResponse,
   VerifyResult,
 } from './types';
-import { mockStore } from './mockData';
 import { API_BASE } from './base';
 
 async function request<T>(path: string, options: RequestInit = {}, token?: string | null): Promise<T> {
@@ -48,36 +45,22 @@ export async function loginOfficer(username: string, password: string): Promise<
   return data.access_token;
 }
 
-export async function fetchClusters(
-  isDemo: boolean,
-  token: string | null,
-  status?: string
-): Promise<Cluster[]> {
-  if (isDemo) {
-    return mockStore.listClusters(status);
-  }
+export async function fetchClusters(token: string | null, status?: string): Promise<Cluster[]> {
   const query = status && status !== 'all' ? `?status=${encodeURIComponent(status)}` : '';
   const data = await request<{ clusters: Cluster[] }>(`/clusters${query}`, {}, token);
   return data.clusters;
 }
 
-export async function runClustering(isDemo: boolean, token: string | null): Promise<ClusterRunResult> {
-  if (isDemo) {
-    return mockStore.runClustering();
-  }
+export async function runClustering(token: string | null): Promise<ClusterRunResult> {
   return request<ClusterRunResult>('/clusters/run', { method: 'POST' }, token);
 }
 
 export async function verifyCluster(
-  isDemo: boolean,
   token: string | null,
   clusterId: number,
   decision: 'confirm' | 'dismiss',
   officerId?: string
 ): Promise<VerifyResult> {
-  if (isDemo) {
-    return mockStore.verifyCluster(clusterId, decision, officerId || 'demo-officer');
-  }
   return request<VerifyResult>(
     `/clusters/${clusterId}/verify`,
     {
@@ -88,30 +71,13 @@ export async function verifyCluster(
   );
 }
 
-export async function fetchAlerts(isDemo: boolean, cell: string): Promise<AlertItem[]> {
-  if (isDemo) {
-    return mockStore.getAlerts(cell);
-  }
+export async function fetchAlerts(cell: string): Promise<AlertItem[]> {
   const data = await request<{ alerts: AlertItem[] }>(`/alerts?cell=${encodeURIComponent(cell)}`);
   return data.alerts;
 }
 
-export async function fetchRisk(isDemo: boolean, crop: string, cell: string): Promise<RiskResponse> {
-  if (isDemo) {
-    return mockStore.getRisk(crop, cell);
-  }
+export async function fetchRisk(crop: string, cell: string): Promise<RiskResponse> {
   return request<RiskResponse>(
     `/risk?crop=${encodeURIComponent(crop)}&cell=${encodeURIComponent(cell)}`
   );
-}
-
-export async function registerDevice(village?: string, lat?: number, lon?: number): Promise<DeviceRegistration> {
-  return request<DeviceRegistration>('/devices', {
-    method: 'POST',
-    body: JSON.stringify({ village, lat, lon }),
-  });
-}
-
-export async function fetchDiagnosisHistory(deviceId: string): Promise<DiagnosisHistory[]> {
-  return request<DiagnosisHistory[]>(`/devices/${encodeURIComponent(deviceId)}/diagnoses?limit=20`);
 }

@@ -3,6 +3,8 @@
 
 import io
 import json
+import logging
+import os
 from pathlib import Path
 
 import numpy as np
@@ -54,6 +56,27 @@ def model_version() -> str:
 def confidence_threshold() -> float:
     _load()
     return float(_calibration["confidence_threshold"])
+
+
+_gradcam = None
+_gradcam_failed = False
+
+
+def _heatmap(chw, class_index):
+    """Grey Grad-CAM PNG (base64), or None when it cannot be made."""
+    global _gradcam, _gradcam_failed
+    if _gradcam_failed or os.getenv("HEATMAP", "1") == "0":
+        return None
+    try:
+        if _gradcam is None:
+            from .gradcam import GradCam
+
+            _gradcam = GradCam(MODEL_PATH)
+        return _gradcam.png_base64(chw, class_index)
+    except Exception:
+        _gradcam_failed = True  # do not retry on every photo
+        logging.getLogger(__name__).exception("Grad-CAM heat-map is off")
+        return None
 
 
 def predict(raw: bytes, crop: str | None):
@@ -112,10 +135,12 @@ def predict(raw: bytes, crop: str | None):
     if disease == "healthy":
         advice_label = f"{crop.capitalize()}___healthy"
 
-    # Do not report severity or Grad-CAM: W1 does not provide
-    # a validated severity estimate or heatmap through this adapter.
+    # W1 gives no validated severity estimate yet, so it stays empty.
     severity = None
+    # Grad-CAM heat-map: only for answers we would show (not retakes). Never blocks a diagnosis.
     heatmap = None
+    if confidence >= threshold:
+        heatmap = _heatmap(tensor[0], indices[best_index])
 
     # Keep the four-value return contract used by main.py.
     # main.py will apply the same W1 threshold before storing.

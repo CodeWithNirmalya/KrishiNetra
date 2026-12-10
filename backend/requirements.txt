@@ -10,6 +10,7 @@ python-multipart
 pillow
 numpy
 onnxruntime
+onnx
 pyjwt
 psycopg2-binary
 pytest

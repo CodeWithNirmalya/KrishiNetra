@@ -101,4 +101,4 @@ export interface VillagePreset {
   note: string;
 }
 
-export type AuthMode = 'unauthenticated' | 'live' | 'demo';
+export type AuthMode = 'unauthenticated' | 'live';

@@ -35,7 +35,7 @@ export const LandingPage: React.FC = () => {
 
   return (
     <div className="relative min-h-screen flex flex-col justify-between px-4 py-6 sm:px-6">
-      <AnimatedBackground isDemo={false} backdropMode={backdropMode} />
+      <AnimatedBackground backdropMode={backdropMode} />
 
       {/* Top Header */}
       <header className="relative z-10 mx-auto flex w-full max-w-5xl items-center justify-between gap-3">
@@ -62,7 +62,7 @@ export const LandingPage: React.FC = () => {
             {backendOnline === true
               ? 'API Online'
               : backendOnline === false
-                ? 'Demo Ready'
+                ? 'API Offline'
                 : 'Checking API...'}
           </span>
 
@@ -186,7 +186,7 @@ export const LandingPage: React.FC = () => {
                 </li>
                 <li className="flex items-center gap-2">
                   <CheckCircle2 className="h-3.5 w-3.5 text-teal-400 shrink-0" />
-                  Includes Demo Officer mode for instant preview
+                  Live alerts to farmers within 5 km on confirm
                 </li>
               </ul>
             </div>

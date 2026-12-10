@@ -4,7 +4,6 @@ import {
   AlertTriangle,
   BellRing,
   CloudRain,
-  FlaskConical,
   MapPin,
   ShieldAlert,
   ShieldCheck,
@@ -13,14 +12,14 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { fetchAlerts, fetchRisk } from '../api/client';
-import { VILLAGE_PRESETS } from '../api/mockData';
+import { VILLAGE_PRESETS } from '../api/villages';
 import { AlertItem, RiskResponse } from '../api/types';
 import { formatDiseaseName, formatRelativeTime } from '../utils/format';
 
 const CROPS = ['Tomato', 'Potato', 'Paddy'];
 
 export const AlertsRiskPage: React.FC = () => {
-  const { isDemo, selectedVillage, setSelectedVillage } = useAuth();
+  const { selectedVillage, setSelectedVillage } = useAuth();
   const [crop, setCrop] = useState('Tomato');
   const [alerts, setAlerts] = useState<AlertItem[]>([]);
   const [risk, setRisk] = useState<RiskResponse | null>(null);
@@ -34,8 +33,8 @@ export const AlertsRiskPage: React.FC = () => {
     setLoading(true);
     setError(null);
     Promise.all([
-      fetchAlerts(isDemo, selectedVillage.cell),
-      riskSupported ? fetchRisk(isDemo, crop, selectedVillage.cell) : Promise.resolve(null),
+      fetchAlerts(selectedVillage.cell),
+      riskSupported ? fetchRisk(crop, selectedVillage.cell) : Promise.resolve(null),
     ])
       .then(([alertsData, riskData]) => {
         if (!active) return;
@@ -49,7 +48,7 @@ export const AlertsRiskPage: React.FC = () => {
         const msg = err instanceof Error ? err.message : 'Unable to load alerts and risk.';
         setError(
           msg.includes('Failed to fetch') || msg.includes('500') || msg.includes('502')
-            ? 'Cannot reach the backend server. Start the backend on port 8000 or switch to Demo mode.'
+            ? 'Cannot reach the backend server. Check that it is running on port 8000.'
             : msg
         );
       })
@@ -59,7 +58,7 @@ export const AlertsRiskPage: React.FC = () => {
     return () => {
       active = false;
     };
-  }, [isDemo, crop, selectedVillage.cell]);
+  }, [crop, selectedVillage.cell]);
 
   const riskBadgeStyle =
     risk?.level === 'High'
@@ -259,12 +258,6 @@ export const AlertsRiskPage: React.FC = () => {
                           <span className="font-display text-base font-semibold text-emerald-50">
                             {full}
                           </span>
-                          {alert.simulated && (
-                            <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/40 bg-amber-500/15 px-2 py-0.5 text-[11px] font-medium text-amber-300">
-                              <FlaskConical className="h-2.5 w-2.5" />
-                              Simulated
-                            </span>
-                          )}
                         </div>
                         <span className="font-mono text-xs text-rose-300">
                           {alert.distance_km} km away

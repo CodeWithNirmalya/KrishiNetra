@@ -122,11 +122,6 @@ export const ClusterMap: React.FC<ClusterMapProps> = ({
                       <span className="text-[11px] font-medium text-emerald-300">
                         Cluster #{cluster.id}
                       </span>
-                      {cluster.simulated && (
-                        <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-medium text-amber-300">
-                          Simulated
-                        </span>
-                      )}
                     </div>
                     <p className="font-semibold text-emerald-50">{full}</p>
                     <p className="text-emerald-100/75">

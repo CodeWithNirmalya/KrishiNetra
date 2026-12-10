@@ -6,6 +6,7 @@ export interface DiagnosisRequest {
   crop: string;
   consent: boolean;
   deviceId?: string;
+  token?: string;
   lat?: number;
   lon?: number;
 }
@@ -91,6 +92,7 @@ export async function diagnoseLeaf(request: DiagnosisRequest): Promise<Diagnosis
     const response = await fetch(`${API_BASE}/diagnose`, {
       method: 'POST',
       body: formData,
+      headers: request.token ? { Authorization: `Bearer ${request.token}` } : undefined,
       signal: controller.signal,
     })
     const payload = await response.json().catch(() => null)

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
-import { AlertTriangle, Compass, FlaskConical, Layers, MapPin, RefreshCw, Users } from 'lucide-react';
+import { AlertTriangle, Compass, Layers, MapPin, RefreshCw, Users } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { fetchClusters } from '../api/client';
 import { Cluster, ClusterStatus } from '../api/types';
@@ -8,7 +8,7 @@ import { formatDiseaseName, formatRelativeTime } from '../utils/format';
 import { ClusterMap } from '../components/map/ClusterMap';
 
 export const OutbreakMapPage: React.FC = () => {
-  const { isDemo, token, selectedVillage } = useAuth();
+  const { token, selectedVillage } = useAuth();
   const [clusters, setClusters] = useState<Cluster[]>([]);
   const [statusFilter, setStatusFilter] = useState<ClusterStatus | 'all'>('all');
   const [selected, setSelected] = useState<Cluster | null>(null);
@@ -18,7 +18,7 @@ export const OutbreakMapPage: React.FC = () => {
   const loadMapClusters = useCallback(() => {
     setLoading(true);
     setError(null);
-    fetchClusters(isDemo, token)
+    fetchClusters(token)
       .then((data) => {
         setClusters(data);
         setSelected((prev) => prev || data[0] || null);
@@ -29,12 +29,12 @@ export const OutbreakMapPage: React.FC = () => {
         const msg = err instanceof Error ? err.message : 'Unable to load outbreak map.';
         setError(
           msg.includes('Failed to fetch') || msg.includes('500') || msg.includes('502')
-            ? 'Cannot reach the backend server. Start the backend on port 8000 or switch to Demo mode.'
+            ? 'Cannot reach the backend server. Check that it is running on port 8000.'
             : msg
         );
       })
       .finally(() => setLoading(false));
-  }, [isDemo, token]);
+  }, [token]);
 
   useEffect(() => {
     loadMapClusters();
@@ -140,12 +140,6 @@ export const OutbreakMapPage: React.FC = () => {
               >
                 <div className="flex items-center justify-between">
                   <span className="font-mono text-xs text-emerald-300">Cluster #{selected.id}</span>
-                  {selected.simulated && (
-                    <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/40 bg-amber-500/15 px-2 py-0.5 text-[11px] font-medium text-amber-300">
-                      <FlaskConical className="h-2.5 w-2.5" />
-                      Simulated
-                    </span>
-                  )}
                 </div>
                 <h3 className="font-display text-lg font-bold text-emerald-50">
                   {formatDiseaseName(selected.disease).full}

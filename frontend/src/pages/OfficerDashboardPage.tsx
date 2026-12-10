@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Activity,
@@ -6,7 +6,6 @@ import {
   BellRing,
   CheckCircle2,
   Clock,
-  FlaskConical,
   Radar,
   RefreshCw,
   Search,
@@ -17,6 +16,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { fetchClusters, runClustering, verifyCluster } from '../api/client';
+import { watchClusters } from '../api/accountApi';
 import { Cluster, ClusterStatus } from '../api/types';
 import { formatDiseaseName, formatRelativeTime } from '../utils/format';
 import { ClusterMap } from '../components/map/ClusterMap';
@@ -25,7 +25,7 @@ import { AnimatedCounter } from '../components/ui/AnimatedCounter';
 type FilterTab = 'pending' | 'confirmed' | 'dismissed' | 'all';
 
 export const OfficerDashboardPage: React.FC = () => {
-  const { isDemo, token, officerName, logout } = useAuth();
+  const { token, officerName, logout } = useAuth();
   const [clusters, setClusters] = useState<Cluster[]>([]);
   const [filter, setFilter] = useState<FilterTab>('pending');
   const [search, setSearch] = useState('');
@@ -36,17 +36,19 @@ export const OfficerDashboardPage: React.FC = () => {
   const [verifyingId, setVerifyingId] = useState<number | null>(null);
   const [notificationsSentThisSession, setNotificationsSentThisSession] = useState(0);
   const [toast, setToast] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+  // When this officer just acted, the live event that follows is their own change: keep their message on screen.
+  const lastOwnActionAt = useRef(0);
 
   const showToast = (type: 'success' | 'error', message: string) => {
     setToast({ type, message });
     setTimeout(() => setToast(null), 4500);
   };
 
-  const loadClusters = useCallback(async () => {
-    setLoading(true);
+  const loadClusters = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     setError(null);
     try {
-      const data = await fetchClusters(isDemo, token);
+      const data = await fetchClusters(token);
       setClusters(data);
       setSelectedId((prev) => {
         if (prev && data.some((c) => c.id === prev)) return prev;
@@ -62,7 +64,7 @@ export const OfficerDashboardPage: React.FC = () => {
         const msg = err instanceof Error ? err.message : 'Failed to load clusters';
         const friendly =
           msg.includes('Failed to fetch') || msg.includes('500') || msg.includes('502')
-            ? 'Cannot reach the backend server. Start the backend on port 8000 or switch to Demo mode.'
+            ? 'Cannot reach the backend server. Check that it is running on port 8000.'
             : msg;
         setError(friendly);
         setClusters([]);
@@ -70,16 +72,28 @@ export const OfficerDashboardPage: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [isDemo, token, logout]);
+  }, [token, logout]);
 
   useEffect(() => {
     loadClusters();
   }, [loadClusters]);
 
+  // Live updates: the server tells us the moment a farmer's scan forms or grows a cluster.
+  useEffect(() => {
+    if (!token) return undefined;
+    return watchClusters(token, () => {
+      void loadClusters(true);
+      if (Date.now() - lastOwnActionAt.current > 5000) {
+        showToast('success', 'Live update: outbreak activity changed.');
+      }
+    });
+  }, [token, loadClusters]);
+
   const handleRunClustering = async () => {
     setRunningCluster(true);
+    lastOwnActionAt.current = Date.now();
     try {
-      const res = await runClustering(isDemo, token);
+      const res = await runClustering(token);
       await loadClusters();
       showToast(
         'success',
@@ -94,16 +108,18 @@ export const OfficerDashboardPage: React.FC = () => {
 
   const handleVerify = async (clusterId: number, decision: 'confirm' | 'dismiss') => {
     setVerifyingId(clusterId);
+    lastOwnActionAt.current = Date.now();
     try {
-      const res = await verifyCluster(isDemo, token, clusterId, decision, officerName || undefined);
-      if (!isDemo && decision === 'confirm' && res.notified > 0) {
-        setNotificationsSentThisSession((prev) => prev + res.notified);
+      const res = await verifyCluster(token, clusterId, decision, officerName || undefined);
+      if (decision === 'confirm') {
+        setNotificationsSentThisSession((prev) => prev + 1);
       }
       await loadClusters();
       if (decision === 'confirm') {
-        showToast('success', isDemo
-          ? `Demo: Outbreak #${clusterId} confirmed. No real notifications were sent.`
-          : `Outbreak #${clusterId} confirmed. ${res.notified} farmer subscription(s) notified inside 5 km.`
+        showToast(
+          'success',
+          `Outbreak #${clusterId} confirmed. Farmers within 5 km now see the warning in their app` +
+            (res.notified > 0 ? `, and ${res.notified} phone(s) got a push notification.` : '.')
         );
       } else {
         showToast('success', `Cluster #${clusterId} dismissed as a false alarm.`);
@@ -162,11 +178,9 @@ export const OfficerDashboardPage: React.FC = () => {
       accent: 'text-slate-300 border-slate-400/25 bg-slate-500/10',
     },
     {
-      label: 'Notifications Sent This Dashboard Session',
+      label: 'Warnings Sent This Visit',
       value: notificationsSentThisSession,
-      sub: isDemo
-        ? 'Demo mode: no real notifications are sent'
-        : 'Successful push sends from confirmations during this visit',
+      sub: 'Confirmed outbreaks sent to farmers within 5 km',
       icon: BellRing,
       accent: 'text-emerald-300 border-emerald-400/30 bg-emerald-500/10',
     },
@@ -210,7 +224,7 @@ export const OfficerDashboardPage: React.FC = () => {
           </div>
           <button
             type="button"
-            onClick={loadClusters}
+            onClick={() => void loadClusters()}
             className="flex items-center gap-2 rounded-lg border border-rose-400/40 bg-rose-500/15 px-4 py-2 text-xs font-medium text-rose-100 transition hover:bg-rose-500/25"
           >
             <RefreshCw className="h-3.5 w-3.5" />
@@ -306,7 +320,7 @@ export const OfficerDashboardPage: React.FC = () => {
           </button>
 
           <button
-            onClick={loadClusters}
+            onClick={() => void loadClusters()}
             title="Refresh queue"
             className="rounded-lg border border-emerald-300/15 bg-[#04120D]/80 p-1.5 text-emerald-200/75 transition hover:border-emerald-400/40 hover:text-emerald-100"
           >
@@ -365,12 +379,6 @@ export const OfficerDashboardPage: React.FC = () => {
                         <span className="rounded-full border border-emerald-300/20 bg-[#04120D]/80 px-2 py-0.5 text-[10px] font-medium text-emerald-200">
                           {crop}
                         </span>
-                        {cluster.simulated && (
-                          <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/35 bg-amber-500/15 px-2 py-0.5 text-[11px] font-medium text-amber-300">
-                            <FlaskConical className="h-2.5 w-2.5" />
-                            Simulated
-                          </span>
-                        )}
                       </div>
                       <h3 className="mt-1.5 font-display text-base font-semibold text-emerald-50">
                         {disease}
@@ -430,11 +438,6 @@ export const OfficerDashboardPage: React.FC = () => {
                         <span className="text-xs font-medium text-emerald-300">
                           Outbreak #{selectedCluster.id}
                         </span>
-                        {selectedCluster.simulated && (
-                          <span className="rounded-full border border-amber-400/40 bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-medium text-amber-300">
-                            Simulated data
-                          </span>
-                        )}
                       </div>
                       <h2 className="mt-1 font-display text-2xl font-bold text-emerald-50">
                         {formatDiseaseName(selectedCluster.disease).full}
