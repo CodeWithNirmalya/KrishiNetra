@@ -4,6 +4,15 @@ import { VitePWA } from 'vite-plugin-pwa'
 
 // https://vite.dev/config/
 export default defineConfig({
+  server: {
+    proxy: {
+      '/officer': 'http://127.0.0.1:5174',
+      '/dashboard': 'http://127.0.0.1:5174',
+      '/map': 'http://127.0.0.1:5174',
+      '/alerts-risk': 'http://127.0.0.1:5174',
+      '/api': 'http://127.0.0.1:5174',
+    },
+  },
   plugins: [
     react(),
     VitePWA({

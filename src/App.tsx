@@ -3,8 +3,10 @@ import { useTranslation } from 'react-i18next'
 import './App.css'
 import { diagnoseLeaf, type DiagnosisResponse } from './services/diagnosisApi'
 import { resizeImage } from './utils/image'
+import LandingPage from './pages/LandingPage'
 
-type View = 'auth' | 'home' | 'capture' | 'result' | 'history' | 'notifications' | 'profile'
+type View = 'landing' | 'auth' | 'home' | 'capture' | 'result' | 'history' | 'notifications' | 'profile'
+type AuthRole = 'farmer' | 'officer'
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>
@@ -45,9 +47,20 @@ function readJson<T>(key: string, fallback: T): T {
 
 function App() {
   const { t } = useTranslation()
-  const [view, setView] = useState<View>(() => localStorage.getItem('krishinetra-profile') ? 'home' : 'auth')
+  const [view, setView] = useState<View>(() => {
+    const path = window.location.pathname
+    if (path === '/farmer' || path.startsWith('/farmer/')) {
+      return localStorage.getItem('krishinetra-profile') ? 'home' : 'auth'
+    }
+    return localStorage.getItem('krishinetra-profile') ? 'landing' : 'landing'
+  })
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login')
+  const [authRole, setAuthRole] = useState<AuthRole>('farmer')
   const [authName, setAuthName] = useState('')
+  const [authIdentifier, setAuthIdentifier] = useState('')
+  const [authPassword, setAuthPassword] = useState('')
+  const [authLoading, setAuthLoading] = useState(false)
+  const [authError, setAuthError] = useState('')
   const [profile, setProfile] = useState<FarmerProfile>(() => readJson<FarmerProfile>('krishinetra-profile', {
     name: '', village: 'Demo Village A', crop: 'tomato', deviceRegistered: false,
   }))
@@ -91,6 +104,24 @@ function App() {
   useEffect(() => () => {
     if (previewUrl) URL.revokeObjectURL(previewUrl)
   }, [previewUrl])
+
+  useEffect(() => {
+    const handlePopState = () => {
+      const path = window.location.pathname
+      if (path === '/farmer' || path.startsWith('/farmer/')) {
+        setView(localStorage.getItem('krishinetra-profile') ? 'home' : 'auth')
+      } else {
+        setView('landing')
+      }
+    }
+    window.addEventListener('popstate', handlePopState)
+    return () => window.removeEventListener('popstate', handlePopState)
+  }, [])
+
+  const navigateRoute = (path: '/' | '/farmer' | '/officer', nextView: View) => {
+    window.history.pushState({}, '', path)
+    setView(nextView)
+  }
 
   const persistProfile = (nextProfile: FarmerProfile) => {
     setProfile(nextProfile)
@@ -187,8 +218,32 @@ function App() {
 
   const logout = () => {
     localStorage.removeItem('krishinetra-profile')
+    localStorage.removeItem('krishinetra-role')
     setProfile({ name: '', village: 'Demo Village A', crop: 'tomato', deviceRegistered: false })
-    setView('auth')
+    navigateRoute('/', 'landing')
+  }
+
+  const openAuth = (role: AuthRole) => {
+    setAuthRole(role)
+    setAuthMode('login')
+    setAuthIdentifier('')
+    setAuthPassword('')
+    setAuthError('')
+    if (role === 'officer') {
+      window.location.assign('/officer')
+      return
+    }
+    navigateRoute('/farmer', 'auth')
+  }
+
+  if (view === 'landing') {
+    return (
+      <LandingPage
+        onLogin={openAuth}
+        farmerLabel={profile.name ? 'Open Farmer Dashboard' : 'Farmer Login'}
+        onFarmerDashboard={() => navigateRoute('/farmer', profile.name ? 'home' : 'auth')}
+      />
+    )
   }
 
   if (view === 'auth') {
@@ -197,21 +252,56 @@ function App() {
         <main className="auth-main">
           <div className="auth-brand"><span className="brand-mark">K</span><h1>KrishiNetra</h1></div>
           <div className="auth-card">
-            <div className="segmented" aria-label={t('auth.mode')}>
-              <button className={authMode === 'login' ? 'active' : ''} onClick={() => setAuthMode('login')}>{t('auth.login')}</button>
-              <button className={authMode === 'register' ? 'active' : ''} onClick={() => setAuthMode('register')}>{t('auth.register')}</button>
-            </div>
-            <form onSubmit={(event) => { event.preventDefault(); if (!authName.trim()) return; persistProfile({ name: authName.trim(), village: 'Demo Village A', crop: 'tomato', deviceRegistered: false }); setView('home') }}>
-              <h2>{authMode === 'login' ? t('auth.loginTitle') : t('auth.registerTitle')}</h2>
-              <p>{t('auth.localDemo')}</p>
-              <label><span>{t('profile.name')}</span><input value={authName} onChange={(event) => setAuthName(event.target.value)} required /></label>
-              {authMode === 'register' && (
-                <label><span>{t('profile.village')}</span><select onChange={(event) => setProfile({ ...profile, village: event.target.value })}>
-                  {VILLAGES.map((village) => <option key={village.id}>{t(village.nameKey)}</option>)}
-                </select></label>
-              )}
-              <button className="primary-button" type="submit">{authMode === 'login' ? t('auth.login') : t('auth.create')}</button>
-            </form>
+            <div className="auth-role-badge">{authRole === 'farmer' ? 'Farmer Portal' : 'Officer Portal'}</div>
+            {authRole === 'farmer' ? (
+              <>
+                <div className="segmented" aria-label={t('auth.mode')}>
+                  <button className={authMode === 'login' ? 'active' : ''} onClick={() => setAuthMode('login')}>{t('auth.login')}</button>
+                  <button className={authMode === 'register' ? 'active' : ''} onClick={() => setAuthMode('register')}>{t('auth.register')}</button>
+                </div>
+                <form onSubmit={(event) => {
+                  event.preventDefault()
+                  const name = authName.trim() || authIdentifier.trim()
+                  if (!name) return
+                  persistProfile({ name, village: 'Demo Village A', crop: 'tomato', deviceRegistered: false })
+                  localStorage.setItem('krishinetra-role', 'farmer')
+                  navigateRoute('/farmer', 'home')
+                }}>
+                  <h2>{authMode === 'login' ? 'Farmer login' : 'Create farmer profile'}</h2>
+                  <p>Frontend demo: profile details are stored only on this device.</p>
+                  {authMode === 'register' && (
+                    <label><span>{t('profile.name')}</span><input value={authName} onChange={(event) => setAuthName(event.target.value)} required /></label>
+                  )}
+                  {authMode === 'login' && (
+                    <label><span>Mobile number or registered email</span><input value={authIdentifier} onChange={(event) => setAuthIdentifier(event.target.value)} required /></label>
+                  )}
+                  {authMode === 'register' && (
+                    <label><span>{t('profile.village')}</span><select onChange={(event) => setProfile({ ...profile, village: event.target.value })}>
+                      {VILLAGES.map((village) => <option key={village.id}>{t(village.nameKey)}</option>)}
+                    </select></label>
+                  )}
+                  <button className="primary-button" type="submit">{authMode === 'login' ? 'Login as Farmer' : t('auth.create')}</button>
+                </form>
+              </>
+            ) : (
+              <form onSubmit={async (event) => {
+                event.preventDefault()
+                setAuthError('')
+                setAuthLoading(true)
+                await new Promise((resolve) => window.setTimeout(resolve, 500))
+                setAuthLoading(false)
+                setAuthError('Officer authentication is not connected yet. A backend login endpoint and authorized-role check are required.')
+              }}>
+                <h2>Officer login</h2>
+                <p>Authorized agricultural monitoring access</p>
+                <div className="demo-notice">Demo interface only — no credentials are sent or stored.</div>
+                <label><span>Official email or assigned username</span><input value={authIdentifier} onChange={(event) => setAuthIdentifier(event.target.value)} required /></label>
+                <label><span>Password</span><input type="password" value={authPassword} onChange={(event) => setAuthPassword(event.target.value)} required /></label>
+                {authError && <div className="error-box" role="alert">{authError}</div>}
+                <button className="primary-button" type="submit" disabled={authLoading}>{authLoading ? 'Checking…' : 'Login as Officer'}</button>
+              </form>
+            )}
+            <button className="text-button auth-back" onClick={() => navigateRoute('/', 'landing')}>← Back to landing page</button>
           </div>
         </main>
       </div>
@@ -221,34 +311,102 @@ function App() {
   return (
     <div className="app-shell">
       <header className="topbar">
-        <button className="brand" onClick={() => setView('home')} aria-label={t('nav.home')}>
+        <button className="brand" onClick={() => navigateRoute('/farmer', 'home')} aria-label={t('nav.home')}>
           <span className="brand-mark" aria-hidden="true">K</span><span>KrishiNetra</span>
         </button>
-        <span className={online ? 'network online' : 'network offline'}>{online ? t('offline.online') : t('offline.offline')}</span>
+        <div className="topbar-actions">
+          <a className="role-switch-link" href="/">Landing</a>
+          <a className="role-switch-link officer-link" href="/officer/">Officer</a>
+          <span className={online ? 'network online' : 'network offline'}>{online ? t('offline.online') : t('offline.offline')}</span>
+        </div>
       </header>
       {!online && <div className="offline-banner" role="status">{t('offline.banner')}</div>}
       {updateAvailable && <div className="update-banner" role="status"><span>{t('pwa.update')}</span><button onClick={() => window.location.reload()}>{t('pwa.refresh')}</button></div>}
       <main>
         {view === 'home' && (
-          <section className="home-view">
-            <div className="welcome-row"><div><p className="eyebrow">{t('home.eyebrow')}</p><h1>{t('home.welcome', { name: profile.name })}</h1></div><button className="avatar" onClick={() => setView('profile')} aria-label={t('profile.title')}>{profile.name.slice(0, 1).toUpperCase() || 'F'}</button></div>
-            <div className="hero-card">
-              <p className="eyebrow">{t('home.title')}</p>
-              <h2>{t('home.description')}</h2>
-              <button className="primary-button light" onClick={() => setView('capture')}>{t('home.scan')}</button>
+          <section className="dashboard-view">
+            <aside className="dashboard-sidebar" aria-label={t('nav.main')}>
+              <button className="sidebar-link active" onClick={() => setView('home')}><span className="sidebar-icon">⌂</span>{t('nav.homeLabel')}</button>
+              <button className="sidebar-link" onClick={() => setView('capture')}><span className="sidebar-icon">⌖</span>{t('nav.scan')}</button>
+              <button className="sidebar-link" onClick={() => setView('history')}><span className="sidebar-icon">↶</span>{t('nav.history')}</button>
+              <button className="sidebar-link" onClick={() => setView('notifications')}><span className="sidebar-icon">!</span>{t('nav.alerts')}</button>
+              <button className="sidebar-link" onClick={() => setView('profile')}><span className="sidebar-icon">●</span>{t('nav.profile')}</button>
+            </aside>
+
+            <div className="dashboard-main">
+              <div className="dashboard-heading">
+                <div>
+                  <p className="eyebrow">{t('home.eyebrow')}</p>
+                  <h1>{t('home.welcome', { name: profile.name })}</h1>
+                </div>
+                <button className="avatar" onClick={() => setView('profile')} aria-label={t('profile.title')}>{profile.name.slice(0, 1).toUpperCase() || 'F'}</button>
+              </div>
+
+              <div className="dashboard-overview">
+                <article className="metric-card">
+                  <span className="metric-icon green">⌖</span>
+                  <div><p>{t('dashboard.history')}</p><strong>{history.length}</strong><small>{history.length === 1 ? 'saved scan' : 'saved scans'}</small></div>
+                </article>
+                <article className="metric-card">
+                  <span className="metric-icon amber">!</span>
+                  <div><p>{t('dashboard.alerts')}</p><strong>{notificationsRead ? 0 : 2}</strong><small>{notificationsRead ? 'all caught up' : 'new alerts'}</small></div>
+                </article>
+                <article className="metric-card">
+                  <span className="metric-icon blue">◉</span>
+                  <div><p>Primary crop</p><strong>{t(`capture.crops.${profile.crop}`)}</strong><small>{profile.village}</small></div>
+                </article>
+              </div>
+
+              <div className="dashboard-grid-main">
+                <article className="hero-card dashboard-hero">
+                  <div>
+                    <p className="eyebrow">{t('home.title')}</p>
+                    <h2>Protect today&apos;s harvest</h2>
+                    <p>{t('home.description')}</p>
+                  </div>
+                  <button className="primary-button light" onClick={() => setView('capture')}>{t('home.scan')} <span aria-hidden="true">→</span></button>
+                  <div className="leaf-illustration" aria-hidden="true"><span>◒</span></div>
+                </article>
+
+                <article className="privacy-card location-card">
+                  <div className="card-heading"><div><p className="eyebrow">Location privacy</p><h2>{t('privacy.title')}</h2></div><span className={consent ? 'status-dot active' : 'status-dot'} /></div>
+                  <p>{t('privacy.description')}</p>
+                  <label className="toggle-row"><input type="checkbox" checked={consent} onChange={(event) => changeConsent(event.target.checked)} /><span>{t('privacy.consent')}</span></label>
+                  {consent && <label><span>{t('privacy.village')}</span><select value={selectedVillage} onChange={(event) => chooseVillage(event.target.value)}>{VILLAGES.map((village) => <option key={village.id} value={village.id}>{t(village.nameKey)}</option>)}</select></label>}
+                </article>
+              </div>
+
+              <div className="dashboard-bottom-grid">
+                <article className="activity-card">
+                  <div className="card-heading">
+                    <div><p className="eyebrow">Recent activity</p><h2>{t('dashboard.history')}</h2></div>
+                    <button className="text-button" onClick={() => setView('history')}>View all</button>
+                  </div>
+                  {history.length === 0 ? (
+                    <div className="activity-empty"><span>⌖</span><div><strong>No scans yet</strong><p>Start a diagnosis to see it here.</p></div><button className="secondary-button" onClick={() => setView('capture')}>Scan now</button></div>
+                  ) : (
+                    <div className="activity-list">
+                      {history.slice(0, 3).map((entry) => (
+                        <button className="activity-row" key={entry.id} onClick={() => setView('history')}>
+                          <span className="activity-leaf">♧</span>
+                          <span className="activity-details"><strong>{entry.disease || t('history.uncertain')}</strong><small>{entry.crop} · {new Date(entry.createdAt).toLocaleDateString()}</small></span>
+                          {typeof entry.confidence === 'number' && <span className="confidence-badge">{Math.round(entry.confidence * 100)}%</span>}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </article>
+
+                <article className="advisory-card">
+                  <div className="advisory-icon">i</div>
+                  <div><p className="eyebrow">Field advisory</p><h2>Weather watch</h2><p>No live weather alert is available. Check local conditions before spraying or irrigation.</p></div>
+                  <button className="text-button" onClick={() => setView('notifications')}>View alerts →</button>
+                </article>
+              </div>
+
+              {installPrompt && <button className="install-button" onClick={install}>{t('pwa.install')}</button>}
+              {!installPrompt && <p className="install-help">{t('pwa.installHelp')}</p>}
             </div>
-            <div className="dashboard-grid">
-              <button className="dashboard-card" onClick={() => setView('capture')}><span>1</span><strong>{t('dashboard.scan')}</strong></button>
-              <button className="dashboard-card" onClick={() => setView('history')}><span>{history.length}</span><strong>{t('dashboard.history')}</strong></button>
-              <button className="dashboard-card" onClick={() => setView('notifications')}><span>{notificationsRead ? 0 : 2}</span><strong>{t('dashboard.alerts')}</strong></button>
-            </div>
-            <div className="privacy-card">
-              <h2>{t('privacy.title')}</h2><p>{t('privacy.description')}</p>
-              <label className="toggle-row"><input type="checkbox" checked={consent} onChange={(event) => changeConsent(event.target.checked)} /><span>{t('privacy.consent')}</span></label>
-              {consent && <label><span>{t('privacy.village')}</span><select value={selectedVillage} onChange={(event) => chooseVillage(event.target.value)}>{VILLAGES.map((village) => <option key={village.id} value={village.id}>{t(village.nameKey)}</option>)}</select></label>}
-            </div>
-            {installPrompt && <button className="install-button" onClick={install}>{t('pwa.install')}</button>}
-            {!installPrompt && <p className="install-help">{t('pwa.installHelp')}</p>}
           </section>
         )}
 

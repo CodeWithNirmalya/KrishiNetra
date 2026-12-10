@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:officer": "npm --prefix \"KrishiNetra/frontend\" run dev -- --host 127.0.0.1 --port 5174",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
@@ -15,6 +16,7 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-i18next": "^18.0.3",
+    "react-router-dom": "^7.1.1",
     "vite-plugin-pwa": "^2.0.0"
   },
   "devDependencies": {
